@@ -11,7 +11,9 @@ Exit:   0 all checks behaved as expected, 1 at least one expectation failed.
 """
 from __future__ import annotations
 
+import csv
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -269,6 +271,90 @@ def main() -> int:
     v4 = json.loads(so) if so.strip().startswith("{") else {}
     types4 = {x["type"] for x in v4.get("violations", [])}
     check("fault D: illegal gap kind rejected", rc == 1 and "bad_gap_kind" in types4, str(sorted(types4)))
+
+    # 9. runtime path: no semantic layer at all, one command
+    out_auto = WORK / "out_auto"
+    rc, so, se = run("run_case.py", "--input", str(fixture), "--work", str(WORK / "work_auto"),
+                     "--out", str(out_auto))
+    auto = json.loads(so) if so.strip().startswith("{") else {}
+    md_auto = (out_auto / "methods.md").read_text(encoding="utf-8") if (out_auto / "methods.md").exists() else ""
+    headed = [ln for ln in md_auto.splitlines() if ln.startswith("## ")]
+    # a section counts as filled when it carries a line that is not the placeholder
+    # marker; splitting on the heading is the only reliable way to bound a section
+    parts = re.split(r"^## ", md_auto, flags=re.M)[1:]
+    filled_sections = sum(1 for p in parts
+                          if any(ln.strip() and not ln.strip().startswith("_")
+                                 for ln in p.splitlines()[1:]))
+    check("auto: one command, no fill, exit 0", rc == 0 and auto.get("status") in {"partial", "success"},
+          f"rc={rc} summary={auto}")
+    check("auto: eight sections and none left blank", len(headed) == 8 and filled_sections == 8,
+          f"headings={len(headed)} filled={filled_sections}")
+    r_auto = load(out_auto / "result.json") if (out_auto / "result.json").exists() else {}
+    check("auto: degraded render declared, not hidden",
+          any(u.get("kind") == "degraded_render" for u in r_auto.get("uncertainty", []))
+          and r_auto.get("status") == "partial",
+          f"status={r_auto.get('status')}")
+
+    # 10. contract fields with unfamiliar names still get real content
+    extra = WORK / "fixture_extra"
+    shutil.copytree(fixture, extra)
+    case = load(extra / "case.json")
+    case["output_contract"] = {"draft_text": "the chapter", "param_table": "the register",
+                               "x_unmapped_field": "something else"}
+    (extra / "case.json").write_text(json.dumps(case, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    # a DOCX and a Chinese config live in the same material tree: both must be read
+    import zipfile
+    docx_path = extra / "materials" / "notes.docx"
+    body = ("<?xml version=\"1.0\"?><w:document xmlns:w=\"http://schemas.openxmlformats.org/"
+            "wordprocessingml/2006/main\"><w:body>" +
+            "".join(f"<w:p><w:r><w:t>{t}</w:t></w:r></w:p>" for t in
+                    ["Training notes", "batch_size: 48", "epochs: 30"]) +
+            "</w:body></w:document>")
+    with zipfile.ZipFile(docx_path, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("[Content_Types].xml",
+                   "<?xml version=\"1.0\"?><Types xmlns=\"http://schemas.openxmlformats.org/"
+                   "package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/"
+                   "vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" "
+                   "ContentType=\"application/xml\"/><Override PartName=\"/word/document.xml\" "
+                   "ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml."
+                   "document.main+xml\"/></Types>")
+        z.writestr("_rels/.rels",
+                   "<?xml version=\"1.0\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/"
+                   "package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas."
+                   "openxmlformats.org/officeDocument/2006/relationships/officeDocument\" "
+                   "Target=\"word/document.xml\"/></Relationships>")
+        z.writestr("word/document.xml", body)
+    (extra / "materials" / "configs" / "zh.yaml").write_text(
+        "训练设置\n学习率：0.002\n批大小=16\n随机种子：7\n显卡数：2 张\n", encoding="utf-8")
+
+    out_extra = WORK / "out_extra"
+    rc, so, se = run("run_case.py", "--input", str(extra), "--work", str(WORK / "work_extra"),
+                     "--out", str(out_extra))
+    r_extra = load(out_extra / "result.json") if (out_extra / "result.json").exists() else {}
+    contract = r_extra.get("output_contract", {}) or {}
+    check("contract: unknown names map to real content",
+          bool(contract.get("draft_text")) and bool(contract.get("param_table")),
+          f"draft={str(contract.get('draft_text'))[:40]} params={bool(contract.get('param_table'))}")
+    check("contract: unmapped field reported, not silently blank",
+          any(u.get("kind") == "contract_field_unmapped" for u in r_extra.get("uncertainty", [])
+              if isinstance(u, dict)),
+          json.dumps([u.get("field") for u in r_extra.get("uncertainty", []) if isinstance(u, dict)])[:120])
+
+    rows_extra: list[dict] = []
+    if (out_extra / "parameters.csv").exists():
+        with open(out_extra / "parameters.csv", encoding="utf-8") as f:
+            rows_extra = list(csv.DictReader(f))
+    names_extra = {r["name"] for r in rows_extra}
+    check("docx: paragraphs read, not skipped",
+          any("notes.docx" in r["source"] for r in rows_extra), str(sorted(names_extra))[:120])
+    check("chinese config: 学习率 / 批大小 / 随机种子 recognised",
+          {"learning_rate", "batch_size", "seed"} <= names_extra,
+          str(sorted(n for n in names_extra if "learning" in n or "batch" in n or "seed" in n)))
+    check("values: no operator or bracket residue in the register",
+          not any(any(ch in r["value_raw"] for ch in "()[]{}") for r in rows_extra),
+          str([r["value_raw"] for r in rows_extra if any(ch in r["value_raw"] for ch in "()[]{}")])[:120])
+
 
     width = max(len(c[0]) for c in checks)
     passed = 0

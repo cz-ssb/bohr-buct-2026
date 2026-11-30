@@ -19,7 +19,10 @@ import re
 import sys
 from pathlib import Path
 
-ADDR = re.compile(r"^([^#]+)#L(\d+)-L(\d+)$")
+ADDR_LINE = re.compile(r"^([^#]+)#L(\d+)-L(\d+)$")
+# A PDF has no line numbers and a spreadsheet has no lines at all; the address
+# must still name a place a reader can open.
+ADDR_OTHER = re.compile(r"^([^#]+)#(?:p\d+|c\d+|[A-Za-z0-9_ .\-]+!r\d+)$")
 GAP_KINDS = {"missing", "conflict", "needs_confirmation"}
 REQUIRED_HEADINGS = [
     "Method steps", "Experimental setup", "Parameters", "Datasets and splits",
@@ -84,14 +87,20 @@ def main() -> int:
     if not p_rows:
         bad("parameters_empty", "no parameters extracted; the chapter cannot state settings", "parameters.csv")
     for row in p_rows:
-        m = ADDR.match(row.get("source", ""))
-        if not m:
-            bad("param_without_address", f"{row.get('name')} has source '{row.get('source')}'", "parameters.csv")
-            continue
-        if m.group(1) not in ev_paths:
-            bad("param_source_not_in_evidence", f"{row.get('name')} -> {m.group(1)}", "parameters.csv")
-        if int(m.group(3)) < int(m.group(2)):
-            bad("param_address_inverted", row.get("source", ""), "parameters.csv")
+        src = row.get("source", "")
+        m = ADDR_LINE.match(src)
+        if m:
+            src_path = m.group(1)
+            if int(m.group(3)) < int(m.group(2)):
+                bad("param_address_inverted", src, "parameters.csv")
+        else:
+            m2 = ADDR_OTHER.match(src)
+            if not m2:
+                bad("param_without_address", f"{row.get('name')} has source '{src}'", "parameters.csv")
+                continue
+            src_path = m2.group(1)
+        if src_path not in ev_paths:
+            bad("param_source_not_in_evidence", f"{row.get('name')} -> {src_path}", "parameters.csv")
         if row.get("status") not in {"confirmed", "candidate", "conflict"}:
             bad("bad_param_status", row.get("status", ""), "parameters.csv")
 

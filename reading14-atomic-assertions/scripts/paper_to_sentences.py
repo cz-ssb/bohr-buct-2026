@@ -84,6 +84,53 @@ def page_text_pdftotext(path: Path) -> list[str] | None:
         return None
 
 
+def text_via_docx(path: Path) -> str | None:
+    try:
+        import docx  # type: ignore
+        doc = docx.Document(str(path))
+        parts = [p.text for p in doc.paragraphs]
+        for t in doc.tables:
+            for row in t.rows:
+                parts.append(" | ".join(c.text for c in row.cells))
+        return "\n".join(parts)
+    except Exception:
+        pass
+    try:
+        import zipfile
+        from xml.etree import ElementTree as ET
+        with zipfile.ZipFile(path) as z:
+            root = ET.fromstring(z.read("word/document.xml"))
+        paras = []
+        for p in root.iter():
+            if p.tag.rsplit("}", 1)[-1] == "p":
+                paras.append("".join(t.text or "" for t in p.iter()
+                                     if t.tag.rsplit("}", 1)[-1] == "t"))
+        return "\n".join(paras)
+    except Exception:
+        return None
+
+
+def text_via_html(path: Path) -> str:
+    import html as _html
+    raw = path.read_text(encoding="utf-8", errors="replace")
+    raw = re.sub(r"(?is)<(script|style)[^>]*>.*?</\1>", " ", raw)
+    raw = re.sub(r"(?i)<br\s*/?>|</p>|</div>|</li>|</h[1-6]>", "\n", raw)
+    raw = _html.unescape(re.sub(r"<[^>]+>", " ", raw))
+    lines = [re.sub(r"[ \t]+", " ", ln).strip() for ln in raw.splitlines()]
+    return "\n".join(ln for ln in lines if ln)
+
+
+def text_via_notebook(path: Path) -> str:
+    doc = json.loads(path.read_text(encoding="utf-8", errors="replace"))
+    cells = []
+    for cell in doc.get("cells", []):
+        src = cell.get("source", "")
+        body = "".join(src) if isinstance(src, list) else str(src)
+        if body.strip():
+            cells.append(body)
+    return "\n\n".join(cells)
+
+
 def load_pages(path: Path) -> tuple[list[str], str]:
     if path.suffix.lower() in {".txt", ".md", ".text"}:
         text = path.read_text(encoding="utf-8", errors="replace")
@@ -92,7 +139,23 @@ def load_pages(path: Path) -> tuple[list[str], str]:
             # no page markers: cut on form feed, otherwise treat the whole file as one page
             pages = text.split("\f") if "\f" in text else [text]
         return pages, "plain_text"
-    if path.suffix.lower() != ".pdf":
+    ext = path.suffix.lower()
+    if ext == ".docx":
+        text = text_via_docx(path)
+        if text is None or not text.strip():
+            raise SystemExit("docx_parse_failed: no readable paragraphs")
+        return [text], "docx"
+    if ext in {".html", ".htm"}:
+        text = text_via_html(path)
+        if not text.strip():
+            raise SystemExit("html_parse_failed: no readable paragraphs")
+        return [text], "html"
+    if ext == ".ipynb":
+        text = text_via_notebook(path)
+        if not text.strip():
+            raise SystemExit("ipynb_parse_failed: no cell text")
+        return [text], "notebook"
+    if ext != ".pdf":
         raise SystemExit(f"unsupported input type: {path.suffix}")
     for name, fn in (("pymupdf", page_text_pymupdf), ("pdfplumber", page_text_pdfplumber),
                      ("pypdf", page_text_pypdf), ("pdftotext", page_text_pdftotext)):

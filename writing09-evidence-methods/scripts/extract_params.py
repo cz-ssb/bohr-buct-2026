@@ -53,11 +53,53 @@ SCHEMA: dict[str, tuple[str, str, tuple[str, ...]]] = {
     "cuda_version": ("", "environment", ("cuda", "cuda_version", "cudnn", "driver")),
 }
 
+# Canonical name -> Chinese aliases. Case material is as often Chinese as English,
+# and a vocabulary that only reads English silently reports "no parameters found"
+# on a perfectly documented Chinese project.
+CN_ALIAS: dict[str, tuple[str, ...]] = {
+    "learning_rate": ("学习率", "学习速率", "初始学习率", "基准学习率"),
+    "batch_size": ("批大小", "批尺寸", "批次大小", "训练批大小"),
+    "epochs": ("轮数", "训练轮数", "训练轮次", "迭代轮数"),
+    "max_steps": ("最大步数", "总步数", "训练步数", "迭代次数"),
+    "seed": ("随机种子", "种子", "随机数种子"),
+    "weight_decay": ("权重衰减", "权重衰减系数"),
+    "momentum": ("动量",),
+    "optimizer": ("优化器", "优化算法"),
+    "scheduler": ("调度器", "学习率调度", "学习率策略"),
+    "warmup_steps": ("预热步数", "预热", "预热比例"),
+    "train_split": ("训练集比例", "训练集划分", "训练比例"),
+    "val_split": ("验证集比例", "验证集划分", "验证比例"),
+    "test_split": ("测试集比例", "测试集划分", "测试比例"),
+    "num_gpus": ("显卡数", "卡数", "GPU数", "GPU数量"),
+    "device": ("设备", "运行设备"),
+    "precision": ("精度", "混合精度", "计算精度"),
+    "image_size": ("图像尺寸", "输入尺寸", "分辨率"),
+    "max_len": ("最大长度", "序列长度", "上下文长度"),
+    "num_layers": ("层数", "网络层数", "深度"),
+    "hidden_size": ("隐藏维度", "隐藏层大小", "隐藏层维度", "嵌入维度"),
+    "num_heads": ("注意力头", "注意力头数", "头数"),
+    "dropout": ("丢弃率", "暂退率", "dropout率"),
+    "grad_clip": ("梯度裁剪", "梯度裁剪阈值"),
+    "early_stopping": ("早停", "早停轮数", "耐心值"),
+    "temperature": ("温度", "温度系数"),
+    "top_k": ("采样数", "候选数"),
+    "num_runs": ("重复次数", "运行次数", "实验次数"),
+    "dataset": ("数据集", "数据集名称"),
+    "dataset_version": ("数据集版本", "数据版本"),
+    "python_version": ("python版本", "编程语言版本"),
+    "torch_version": ("torch版本", "pytorch版本", "框架版本"),
+    "cuda_version": ("cuda版本", "驱动版本"),
+}
+
 # Keys outside the table are still collected when they look numeric-parameter-like.
 FUZZY_KEY = re.compile(r"(?i)(lr|rate|batch|epoch|step|seed|size|layer|head|dim|drop|clip|patience|version|split|ratio|gpu|device|precision|optim|schedule|dataset|repeat|trial)")
 
 NUM_LIKE = re.compile(r"^[+-]?(\d+(\.\d+)?|\.\d+)([eE][+-]?\d+)?$")
 VALUE_WITH_UNIT = re.compile(r"^([+-]?(\d+(\.\d+)?|\.\d+)([eE][+-]?\d+)?)\s*([A-Za-z%/]+)$")
+# `8 张卡`, `64 张`, `4 块` — a numeric value whose unit is a Chinese counter
+CN_VALUE = re.compile(r"^([+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?)\s*([\u4e00-\u9fa5%]{1,4})$")
+CN_UNIT_MAP = {"张": "count", "张卡": "count", "卡": "count", "块": "count", "次": "runs",
+               "%": "%", "层": "layers", "头": "heads", "轮": "epochs", "步": "steps"}
 
 PATTERNS = [
     # yaml / ini / python kwargs:  key: 0.001   |  key = 3
@@ -68,6 +110,11 @@ PATTERNS = [
     re.compile(r"--([A-Za-z][A-Za-z0-9_\-]{0,44})(?:\s*=\s*|\s+)([^\s,]+)"),
     # log:  epoch 3 loss=0.21  |  lr=1e-4
     re.compile(r"\b([A-Za-z_][A-Za-z0-9_]{0,44})\s*=\s*([^\s,;\]\)]+)"),
+    # Chinese config or log:  学习率：0.001   |   批大小=64   |   随机种子: 42
+    # The key must start with a Chinese character: an ASCII key is already covered
+    # by the patterns above, and letting this one start anywhere splits
+    # `learning_rate` into a second, bogus `earning_rate` candidate.
+    re.compile(r"([\u4e00-\u9fa5][\u4e00-\u9fa5A-Za-z0-9_\-]{0,11})\s*[:：=]\s*([^\s#，,;；][^#，,;；]*)"),
 ]
 
 
@@ -79,6 +126,7 @@ def norm_key(raw: str) -> str:
 # all land on the same alias entry instead of becoming three separate parameters.
 ALIAS_TO_CANON = {norm_key(alias): canon for canon, (_, _, aliases) in SCHEMA.items() for alias in aliases}
 ALIAS_TO_CANON.update({norm_key(canon): canon for canon in SCHEMA})
+ALIAS_TO_CANON.update({norm_key(a): c for c, aliases in CN_ALIAS.items() for a in aliases})
 # A training log records the value of `epoch` once per epoch; that is an observation,
 # not a setting. Counting it as a parameter manufactures a conflict out of progress lines.
 LOG_OBSERVATION_KEYS = {
@@ -119,6 +167,12 @@ def to_number(v: str) -> float | None:
             return float(m.group(1))
         except ValueError:
             return None
+    m = CN_VALUE.match(v)
+    if m:
+        try:
+            return float(m.group(1))
+        except ValueError:
+            return None
     return None
 
 
@@ -126,6 +180,9 @@ def unit_of(v: str, canon: str | None) -> str:
     m = VALUE_WITH_UNIT.match(v)
     if m:
         return m.group(5)
+    m = CN_VALUE.match(v)
+    if m:
+        return CN_UNIT_MAP.get(m.group(2), m.group(2))
     return SCHEMA[canon][0] if canon in SCHEMA else ""
 
 
@@ -147,7 +204,8 @@ def stage_of(path: str) -> str:
     return "unspecified"
 
 
-def iter_candidates(text: str, path: str, block_id: str, line_start: int, kind: str = ""):
+def iter_candidates(text: str, path: str, block_id: str, line_start: int, kind: str = "",
+                    addr_unit: str = "line", addr_base: str | None = None):
     for offset, line in enumerate(text.splitlines()):
         lineno = line_start + offset
         stripped = line.strip()
@@ -164,6 +222,9 @@ def iter_candidates(text: str, path: str, block_id: str, line_start: int, kind: 
                     continue
                 nk = norm_key(key_raw)
                 canon = ALIAS_TO_CANON.get(nk)
+                # a Chinese key that is not in the vocabulary is prose, not a setting
+                if any("\u4e00" <= ch <= "\u9fff" for ch in key_raw) and canon is None:
+                    continue
                 if not canon and len(nk) <= 1:
                     continue
                 num = to_number(val)
@@ -176,8 +237,9 @@ def iter_candidates(text: str, path: str, block_id: str, line_start: int, kind: 
                 # a bare identifier on the right-hand side is a variable reference, not a recorded setting
                 if num is None and IDENT_ONLY.match(val) and val.lower() not in SYMBOLIC_OK:
                     continue
-                # an expression is code, not configuration
-                if any(ch in val for ch in "([{"):
+                # an expression or a function call is code, not a recorded setting;
+                # `weight_decay=weight_decay)` used to slip through as the literal value
+                if any(ch in val for ch in "([{}])"):
                     continue
                 if val.lower() == key_raw.strip().lower():
                     continue
@@ -190,7 +252,8 @@ def iter_candidates(text: str, path: str, block_id: str, line_start: int, kind: 
                     "unit": unit_of(val, canon),
                     "target": target_of(canon),
                     "scope": stage_of(path),
-                    "source": f"{path}#L{lineno}-L{lineno}",
+                    "source": (f"{path}#{addr_base}" if addr_unit != "line" and addr_base
+                               else f"{path}#L{lineno}-L{lineno}"),
                     "block_id": block_id,
                     "kind": None,
                 }
@@ -246,7 +309,8 @@ def main() -> int:
 
     entries: list[dict] = []
     for b in blocks:
-        for c in iter_candidates(b["text"], b["path"], b["block_id"], b["line_start"], b["kind"]):
+        for c in iter_candidates(b["text"], b["path"], b["block_id"], b["line_start"], b["kind"],
+                                 b.get("addr_unit", "line"), b.get("addr_base")):
             c["kind"] = b["kind"]
             entries.append(c)
 

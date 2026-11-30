@@ -20,6 +20,13 @@ import re
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+try:
+    from textnorm import contains as text_contains
+except ImportError:
+    def text_contains(haystack: str, needle: str) -> bool:
+        return bool(needle) and needle in haystack
+
 REQUIRED_RECORD = ["id", "assertion", "subject", "relation", "object", "evidence",
                    "source", "confidence", "confidence_rationale", "quality_flags"]
 REQUIRED_EVIDENCE = ["quote", "page", "para", "sid", "type"]
@@ -94,14 +101,14 @@ def main() -> int:
             haystack = pages.get(page)
             if haystack is None:
                 bad("quote_page_absent", f"{r.get('id')} claims page {page}, which has no text")
-            elif quote not in haystack:
+            elif not text_contains(haystack, quote):
                 bad("quote_not_on_page", f"{r.get('id')} p.{page}", "assertions.json")
 
         text = r.get("assertion", "")
         # the assertion must be the paper's own wording; a paraphrase is a claim
         # whose support cannot be checked by locating it
         if pages and text and pages.get(int(ev.get("page", 0))) is not None:
-            if text.strip() not in pages[int(ev.get("page", 0))]:
+            if not text_contains(pages[int(ev.get("page", 0))], text.strip()):
                 bad("assertion_not_in_source", f"{r.get('id')} p.{ev.get('page')}", "assertions.json")
         if len(text) > MAX_ASSERTION_CHARS:
             bad("assertion_too_wide", f"{r.get('id')} {len(text)} chars", "assertions.json")

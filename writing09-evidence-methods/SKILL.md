@@ -13,26 +13,41 @@ Extract first. Draft second. Invent nothing.
 
 ## Contract of this skill
 
-- **Input**: a case directory with `case.json` and `task.md`, plus the project material — configuration files (`*.yaml`, `*.json`, `*.toml`, `*.ini`), training and evaluation logs, source code, dataset documentation, environment files and the commands actually used.
-- **Outputs** (write to the output dir, default `/app/output`): `methods.md`, `parameters.csv`, `evidence.csv`, `gaps.json`, `result.json` carrying every field of `case.json → output_contract` plus `case_id`, `status`, `sources`, `uncertainty`, `change_log`.
+- **Input**: a case directory with `case.json` and `task.md`, plus the project material — configuration files (`*.yaml`, `*.json`, `*.toml`, `*.ini`), training and evaluation logs, source code, dataset documentation, environment files and the commands actually used. Material is read by extension, so a PDF, a DOCX, an XLSX or a notebook in that directory is extracted with its own parser instead of being skipped; a format that cannot be read is named in `sources.skipped` with a reason.
+- **Outputs** (write to the output dir, default `/app/output`): `methods.md`, `parameters.csv`, `evidence.csv`, `gaps.json`, `result.json` carrying every field of `case.json → output_contract` plus `case_id`, `status`, `sources`, `uncertainty`, `change_log`. Contract fields are also flattened onto `result.json` itself, because a field the contract names must be reachable at the top level, not only inside a sub-object.
 - **Division of labour**: addresses, values, tables and checks come from scripts. The model writes only the semantic layer — step wording, dataset narrative, control reasoning, limitation scope — and may only cite parameter ids and evidence blocks that already exist.
 
-## Pipeline (3 commands + 1 self-check)
+## Runtime entry point
+
+The evaluator runs one command per case. Everything below is a decomposition of this:
 
 ```bash
-# 1. snapshot the material into line-addressable blocks
-python scripts/collect_materials.py --materials <project_dir> --out work/blocks.json
+python "$SKILL_DIR/scripts/run_case.py" --input /input --work /app/work --out /app/output
+# SKILL_DIR=/skills/weekly-skill when the skill is installed by the platform
+```
+
+It writes `result.json` even when a step fails, with `status: partial` or `unable` and the failing step named in `status_reasons`; it returns 0 whenever a result file exists, so a broken case never looks like a missing deliverable. Pass `--fill <file>` when a semantic layer exists; without it the chapter is auto-rendered from material facts (see below).
+
+## Pipeline (4 commands + 1 gate)
+
+```bash
+SKILL_DIR=${SKILL_DIR:-/skills/weekly-skill}
+
+# 1. snapshot the material into addressable blocks (format-aware)
+python "$SKILL_DIR/scripts/collect_materials.py" --materials /input --out work/blocks.json
 
 # 2. pull every parameter out with its address; conflicts are reported, not resolved
-python scripts/extract_params.py --blocks work/blocks.json --out work/params.json
+python "$SKILL_DIR/scripts/extract_params.py" --blocks work/blocks.json --out work/params.json
 
 # 3. render the chapter and check prose against the parameter register
-python scripts/build_methods.py --blocks work/blocks.json --params work/params.json \
-    --out app/output --case-json <case.json> --fill app/output/semantic_fill.json
+python "$SKILL_DIR/scripts/build_methods.py" --blocks work/blocks.json --params work/params.json \
+    --out app/output --case-json /input/case.json --fill app/output/semantic_fill.json
 
 # 4. gate: a violation is something to fix, not something to ship
-python scripts/validate_submission.py --dir app/output --strict --skill-root .
+python "$SKILL_DIR/scripts/validate_submission.py" --dir app/output --strict --skill-root "$SKILL_DIR"
 ```
+
+`--fill` is optional. Without it, `build_methods.py` renders all eight sections from material facts, marks each auto line `[auto]`, keeps `status: partial`, records `degraded_render` in `uncertainty`, and turns every unresolved element into a question in section 8. An empty section is worse than an auto-written one: a reader cannot tell "the materials are silent" from "the author forgot".
 
 The model writes `semantic_fill.json` between steps 2 and 3:
 
@@ -64,6 +79,10 @@ A `param_refs` id that does not exist is rejected with exit 4; so is an `evidenc
 | Situation | Action |
 |---|---|
 | No configuration file at all | still emit the chapter, leave the parameter table empty, and say in `gaps.json` that settings are unverifiable; never transcribe typical defaults |
+| No semantic layer supplied | auto-render all eight sections from material facts, mark them `[auto]`, `status: partial`, `degraded_render` in `uncertainty` |
+| Scripts are not in the working directory | every command uses `$SKILL_DIR`; `run_case.py` locates itself from `__file__` |
+| `output_contract` fields not recognised | map by meaning (chapter / table / evidence / gaps), fill scalars such as `status` and `case_id` directly, and report the rest as `contract_field_unmapped` instead of leaving a silent null |
+| a PDF, DOCX, XLSX or notebook among the material | extracted with a real parser (page address `#p3`, row address `Sheet1!r4`, cell address `#c12`); an unreadable one is listed in `sources.skipped` with `no_text_layer` or `no_pdf_extractor` |
 | Config and log disagree | keep both values, mark the parameter `conflict`, mark the chapter `partial`, ask the author which one produced the reported number |
 | Value only in code as a variable (`lr=lr`) | skipped by design; the effective value must come from config or log, otherwise it is a gap |
 | Binary or unreadable material (`attention.pdf`, `.ckpt`) | listed in `sources.skipped`, not pretended to be read |
@@ -82,14 +101,22 @@ A `param_refs` id that does not exist is rejected with exit 4; so is an `evidenc
 
 ## Files
 
-- `scripts/collect_materials.py` — text material → line-ranged evidence blocks; unreadable and binary files are skipped with a reason.
-- `scripts/extract_params.py` — parameter vocabulary (≈30 names), four syntaxes (YAML/JSON/CLI/log), conflict detection per stage.
-- `scripts/build_methods.py` — eight-section render, parameter/evidence CSV export, prose-vs-register check, `result.json`.
-- `scripts/validate_submission.py` — contract fields, section coverage, dangling addresses, illegal gap kinds, resource limits.
+- `scripts/run_case.py` — one-command runtime: case in, contract-shaped output out, partial on failure.
+- `scripts/doc_extract.py` — PDF (pymupdf → pdfplumber → pypdf → pdftotext), DOCX, XLSX, HTML and notebook extraction; a PDF is never decoded as bytes and filtered for printable characters.
+- `scripts/collect_materials.py` — material → addressable evidence blocks (`#L`, `#p`, `#c`, `Sheet!r`); unreadable and binary files are skipped with a reason.
+- `scripts/extract_params.py` — parameter vocabulary (≈31 names, English and Chinese aliases), four syntaxes (YAML/JSON/CLI/log), Chinese `：` and `=`, conflict detection per stage.
+- `scripts/build_methods.py` — eight-section render, auto-render without a semantic layer, contract mapping, parameter/evidence CSV export, prose-vs-register check, `result.json`.
+- `scripts/validate_submission.py` — contract fields, section coverage, addresses of any form, illegal gap kinds, resource limits.
 - `schema/param_schema.json` — parameter vocabulary and field dictionary; `schema/result_schema.json` — `result.json` contract.
 - `references/checklist.md` — the six element groups as a checklist, plus the author question bank.
 - `templates/gaps.json` — empty gap file to fill in when starting from scratch.
 - `examples/worked_example.md` — one worked example on a synthetic project, explicitly labelled example.
-- `selftest/run_selftest.py` — one command, 16 checks, four deliberately injected faults; `selftest/README.md` — what it covers.
+- `selftest/run_selftest.py` — one command, 24 checks, four injected faults; `selftest/README.md` — what it covers.
 
-Requires Python 3.9+ and the standard library only. No network, no model calls, deterministic output for the same materials.
+Requires Python 3.9+ and the standard library only; a PDF extractor is optional and its absence is reported, not guessed. No network, no model calls, deterministic output for the same materials.
+
+## Changelog
+
+- **r3 (2026-11-30)** — Added `run_case.py` and `doc_extract.py`; PDF/DOCX/XLSX/HTML/notebook material is now read instead of skipped; `--fill` became optional with an auto-render that never leaves a blank section; `output_contract` is mapped by meaning and flattened onto `result.json`; Chinese parameter aliases and Chinese `：` syntax added; `weight_decay)` and `learning_rate`→`earning_rate` value/parse defects fixed; parameter addresses may be `#pN` / `Sheet!rN` / `#cN`. Self-test 16 → 24 checks.
+- **r2 (2026-11-26)** — First deterministic pipeline: blocks with line addresses, parameter register with conflict detection, eight-section render, contract validator, 16-check self-test. Scored 68.67.
+- **r1 (2026-11-25)** — Prompt-driven checklist version. Scored 72.67.

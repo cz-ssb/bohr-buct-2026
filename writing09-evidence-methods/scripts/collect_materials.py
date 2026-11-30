@@ -1,9 +1,20 @@
 #!/usr/bin/env python3
-"""Snapshot a materials directory into line-addressable evidence blocks.
+"""Snapshot a materials directory into addressable evidence blocks.
 
 Why this exists: a methods chapter may only contain what the materials say, so
-every value must be walkable back to `path:line`. Free-form reading of a project
-loses that address. This pass makes the address the unit of work.
+every value must be walkable back to an address in the material. Free-form
+reading of a project loses that address. This pass makes the address the unit
+of work.
+
+Addresses adapt to the format, because a PDF has no line numbers:
+  text / code / YAML / log   -> `path#L12-L31`
+  PDF                        -> `path#p3`
+  DOCX / HTML                -> `path#L12-L31` over extracted paragraphs
+  XLSX                       -> `path#Sheet1!r4`
+  notebook                   -> `path#c12`
+
+Files that cannot be read are listed in `skipped` with a reason. They are never
+reported as read, and no text is ever invented for them.
 
 Usage:
   python scripts/collect_materials.py --materials <dir> --out work/evidence_blocks.json
@@ -14,9 +25,14 @@ import argparse
 import hashlib
 import json
 import os
-import re
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+try:
+    from doc_extract import extract as extract_doc, EXTRACTABLE
+except ImportError:  # keep the script usable if the helper is missing
+    extract_doc, EXTRACTABLE = None, set()
 
 TEXT_EXT = {
     ".yaml": "config", ".yml": "config", ".json": "config", ".toml": "config",
@@ -27,6 +43,8 @@ TEXT_EXT = {
     ".md": "doc", ".rst": "doc", ".tex": "doc",
     ".csv": "data", ".tsv": "data", ".jsonl": "data",
 }
+DOC_KIND = {".pdf": "doc", ".docx": "doc", ".html": "doc", ".htm": "doc",
+            ".xlsx": "data", ".xlsm": "data", ".ipynb": "code"}
 SKIP_DIRS = {".git", "__pycache__", "node_modules", ".venv", "venv", ".mypy_cache",
              ".pytest_cache", "site-packages", ".ipynb_checkpoints"}
 MAX_BYTES = 4 * 1024 * 1024
@@ -82,9 +100,40 @@ def blocks_of(lines: list[str], path_str: str, kind: str, block_lines: int) -> l
             "chars": len(text),
             "sha1": hashlib.sha1(text.encode("utf-8")).hexdigest()[:12],
             "text": text,
+            "addr_unit": "line",
+            "addr_base": f"L{idx + 1}",
         })
         idx = cut
         start = cut
+    return out
+
+
+def segment_blocks(segments: list[dict], rel: str, kind: str, addr_unit: str,
+                   block_lines: int) -> list[dict]:
+    """One block per page / cell / sheet row; line-addressed text is re-blocked."""
+    out: list[dict] = []
+    for seg in segments:
+        text = seg.get("text") or ""
+        if not text.strip():
+            continue
+        addr = str(seg.get("addr") or "L")
+        lines = text.splitlines()
+        if addr_unit == "line":
+            for b in blocks_of(lines, rel, kind, block_lines):
+                out.append(b)
+            continue
+        out.append({
+            "block_id": f"{rel}#{addr}",
+            "path": rel,
+            "line_start": 1,
+            "line_end": max(1, len(lines)),
+            "kind": kind,
+            "chars": len(text),
+            "sha1": hashlib.sha1(text.encode("utf-8")).hexdigest()[:12],
+            "text": text,
+            "addr_unit": addr_unit,
+            "addr_base": addr,
+        })
     return out
 
 
@@ -112,20 +161,41 @@ def main() -> int:
         for name in sorted(filenames):
             path = Path(dirpath) / name
             rel = path.relative_to(root).as_posix()
+            ext = path.suffix.lower()
             kind = classify(path)
+
+            if kind == "unknown" and ext in EXTRACTABLE and extract_doc is not None:
+                got = extract_doc(path)
+                if not got["segments"]:
+                    skipped.append({"path": rel, "reason": got.get("reason") or "no_text"})
+                    continue
+                got_blocks = segment_blocks(got["segments"], rel, DOC_KIND.get(ext, "doc"),
+                                            got["addr_kind"], args.block_lines)
+                if not got_blocks:
+                    skipped.append({"path": rel, "reason": "empty_after_extraction"})
+                    continue
+                blocks.extend(got_blocks)
+                files.append({"path": rel, "kind": DOC_KIND.get(ext, "doc"),
+                              "lines": sum(len(s.get("text", "").splitlines()) for s in got["segments"]),
+                              "blocks": len(got_blocks), "bytes": path.stat().st_size,
+                              "addr_kind": got["addr_kind"], "extractor": got.get("extractor")})
+                continue
+
             if kind == "unknown":
                 skipped.append({"path": rel, "reason": "unsupported_type"})
                 continue
+
             text, err = read_text(path)
             if text is None:
                 skipped.append({"path": rel, "reason": err})
                 continue
             lines = text.splitlines()
             total_lines += len(lines)
-            got = blocks_of(lines, rel, kind, args.block_lines)
-            blocks.extend(got)
+            got_blocks = blocks_of(lines, rel, kind, args.block_lines)
+            blocks.extend(got_blocks)
             files.append({"path": rel, "kind": kind, "lines": len(lines),
-                          "blocks": len(got), "bytes": path.stat().st_size})
+                          "blocks": len(got_blocks), "bytes": path.stat().st_size,
+                          "addr_kind": "line", "extractor": "plain-text"})
 
     truncated = False
     if len(blocks) > args.max_blocks:
@@ -143,6 +213,7 @@ def main() -> int:
             "blocks": len(blocks),
             "total_lines": total_lines,
             "truncated": truncated,
+            "addr_kinds": sorted({b.get("addr_unit", "line") for b in blocks}),
         },
     }
     out = Path(args.out)

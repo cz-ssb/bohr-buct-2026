@@ -1,8 +1,8 @@
 # Self-test — what it covers and why
 
 `python selftest/run_selftest.py` builds a synthetic project, runs the whole
-pipeline, then breaks four things on purpose. Sixteen checks; the run prints
-`16/16 checks behaved as expected` and exits 0 when everything is as intended.
+pipeline, then breaks four things on purpose. Twenty-four checks; the run prints
+`24/24 checks behaved as expected` and exits 0 when everything is as intended.
 
 ## The fixture
 
@@ -36,6 +36,19 @@ methods chapter actually has to survive:
 | 14 | fault B surfaced in `uncertainty` | catching it silently is the same as missing it |
 | 15 | **fault C** address pointing at a missing file → violation | a plausible-looking address is not a real one |
 | 16 | **fault D** illegal gap kind → violation | `kind` is an enum, not free text |
+
+## Runtime, degradation and input format
+
+| Check | Why it exists |
+|---|---|
+| auto: one command, no fill, exit 0 | the platform runs one command from `/app/work`; a missing fill must not end in an empty output |
+| auto: eight sections and none left blank | degraded rendering still has to produce a readable chapter |
+| auto: degraded render declared, not hidden | a chapter written without a semantic layer says so in `uncertainty` |
+| contract: unknown names map to real content | `output_contract` field names are not known in advance |
+| contract: unmapped field reported, not silently blank | an empty field with a reason beats a guessed value |
+| docx: paragraphs read, not skipped | a docx materials file is a legitimate input, not `skipped` |
+| chinese config: 学习率 / 批大小 / 随机种子 recognised | config files in Chinese were previously invisible to the extractor |
+| values: no operator or bracket residue | `weight_decay = weight_decay)` was exported as a value; this holds the fix |
 
 ## What it does not cover
 

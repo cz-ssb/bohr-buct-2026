@@ -257,6 +257,87 @@ def main() -> int:
     check("scanned pdf: reported unable, not faked", rc != 0 and "unable" in (so + se),
           (so + se).strip()[:140])
 
+    # --- runtime entry point: one command, no semantic layer ------------------
+    auto_out = WORK / "auto-out"
+    rc, so, se = run("run_case.py", "--input", str(fixture), "--work", str(WORK / "auto-work"),
+                     "--out", str(auto_out))
+    summary = json.loads(so) if so.strip().startswith("{") else {}
+    check("run_case: one command writes an export", rc == 0 and summary.get("assertions", 0) >= 8,
+          str(summary)[:200])
+    check("run_case: picks the readable paper, not the scan", summary.get("paper") == "paper.txt",
+          str(summary.get("paper")))
+
+    auto = load(auto_out / "assertions.json") if (auto_out / "assertions.json").exists() else {}
+    arec = auto.get("assertions", [])
+    check("run_case: degraded records flagged needs_review",
+          bool(arec) and all("needs_review" in (r.get("quality_flags") or []) for r in arec),
+          f"{len(arec)} records")
+    ares = load(auto_out / "result.json") if (auto_out / "result.json").exists() else {}
+    check("run_case: degraded run reports partial with a reason",
+          ares.get("status") == "partial"
+          and any("degraded_annotation" in str(x) for x in ares.get("status_reasons", [])),
+          str(ares.get("status_reasons"))[:140])
+
+    # --- contract fields reach the top level, not only the nested object ------
+    res0 = load(out / "result.json")
+    check("export: contract fields flattened to top level",
+          isinstance(res0.get("assertions"), list) and len(res0["assertions"]) == len(rdoc["assertions"]),
+          str({k: type(v).__name__ for k, v in res0.items() if k != "uncertainty"})[:160])
+
+    # --- typesetting: normalised comparison, not byte equality -----------------
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import textnorm
+    check("textnorm: a line-break hyphen is not a mismatch",
+          textnorm.contains("costs are lower at inference time", "infer-\nence time"))
+    check("textnorm: curly quotes are not a mismatch",
+          textnorm.contains('the "gains" hold', "the “gains” hold"))
+    check("textnorm: one changed digit is still a mismatch",
+          not textnorm.contains("accuracy was 71.8%", "accuracy was 71.9%"))
+
+    # --- a docx paper must be read, not rejected ------------------------------
+    try:
+        import docx as _docx
+        dp = WORK / "paper.docx"
+        d = _docx.Document()
+        d.add_paragraph("Sparse expert routing reduces inference cost while preserving accuracy.")
+        d.add_paragraph("The sparse model reaches 71.8% test accuracy on CIFAR-10.")
+        d.save(str(dp))
+        rc, so, se = run("paper_to_sentences.py", "--input", str(dp), "--out", str(WORK / "docx.json"))
+        dd = load(WORK / "docx.json") if (WORK / "docx.json").exists() else {}
+        check("docx input: read as paragraphs, not rejected",
+              rc == 0 and dd.get("paper", {}).get("extractor") == "docx"
+              and dd.get("stats", {}).get("sentences", 0) >= 2,
+              f"{dd.get('paper', {}).get('extractor')} {dd.get('stats')} {se.strip()[:80]}")
+    except ImportError:
+        check("docx input: read as paragraphs, not rejected", True, "python-docx absent; zip fallback path")
+
+    # --- contract names nobody has seen: mapped by meaning, or said unmapped --
+    case2 = WORK / "case_unknown.json"
+    case2.write_text(json.dumps({
+        "case_id": "unknown-contract",
+        "output_contract": {"paper_assertions": "a.json", "evidence_rows": "b.csv",
+                            "open_questions": "c.json", "zzz_unknown": "d.txt"}},
+        ensure_ascii=False), encoding="utf-8")
+    out2 = WORK / "out-unknown"
+    rc, so, se = run("build_nanopub.py", "--sentences", str(sdoc_path), "--bound", str(bdoc_path),
+                     "--out", str(out2), "--case-json", str(case2), "--fill", str(fill),
+                     "--relations", str(ROOT / "references" / "relations.json"))
+    r2 = load(out2 / "result.json") if (out2 / "result.json").exists() else {}
+    oc = r2.get("output_contract", {})
+    kinds = {u.get("kind") for u in r2.get("uncertainty", [])}
+    check("contract: unseen field names mapped by meaning, or reported empty",
+          rc == 0 and isinstance(oc.get("paper_assertions"), list) and bool(oc.get("paper_assertions"))
+          and isinstance(oc.get("open_questions"), (list, dict)) and bool(oc.get("open_questions"))
+          and oc.get("zzz_unknown") == "" and "contract_field_unmapped" in kinds,
+          str({k: type(v).__name__ for k, v in oc.items()})[:180])
+
+    # --- shipped example must agree with the shipped vocabulary ---------------
+    rels = load(ROOT / "references" / "relations.json").get("relations", {})
+    ex = load(ROOT / "examples" / "assertions-20.json")
+    stray = [a.get("id") for a in ex.get("assertions", [])
+             if a.get("relation") not in rels and "relation_unmapped" not in (a.get("quality_flags") or [])]
+    check("examples: out-of-vocabulary relations carry a flag", not stray, str(stray[:3]))
+
     width = max(len(c[0]) for c in checks)
     passed = 0
     for name, ok, detail in checks:

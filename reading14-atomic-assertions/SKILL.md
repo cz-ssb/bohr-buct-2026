@@ -13,9 +13,20 @@ The three things that destroy this kind of export, in order of frequency: a para
 
 ## Contract of this skill
 
-- **Input**: `case.json` and `task.md` from the case dir, plus the paper — a PDF with a text layer, a `.txt`/`.md` rendering, or page-marked text. A scanned PDF without a text layer is a legitimate but different input: it must report itself unable rather than produce invented text.
+- **Input**: `case.json` and `task.md` from the case dir, plus the paper — a PDF with a text layer, a `.txt`/`.md` rendering, page-marked text, a `.docx`, an HTML export, or a `.ipynb` containing the paper text. A scanned PDF without a text layer is a legitimate but different input: it must report itself unable rather than produce invented text.
 - **Outputs** (to the output dir, default `/app/output`): `assertions.json`, `assertions.jsonld`, `evidence.csv`, `gaps.json`, `result.json` carrying every `output_contract` field plus `case_id`, `status`, `sources`, `uncertainty`, `change_log`.
 - **Division of labour**: pages, sentences, splits, quotes and addresses come from scripts. The model writes only `subject`, `relation`, `object`, `qualifiers`, `confidence`, `confidence_rationale` and `quality_flags` per candidate.
+
+## Runtime entry point
+
+Inside the platform the skill is installed at `/skills/weekly-skill` and the agent runs from `/app/work`, so a relative `python scripts/...` finds nothing. One command is enough, and it works from any cwd:
+
+```bash
+SKILL_DIR=${SKILL_DIR:-/skills/weekly-skill}
+python "$SKILL_DIR/scripts/run_case.py" --input /input --work /app/work --out /app/output
+```
+
+`run_case.py` picks the first readable paper in `/input`, runs the four passes, and validates. Optional arguments: `--paper`, `--fill` (defaults to `<out>/semantic_fill.json` if it exists), `--case-json`, `--no-validate`. It writes `result.json` and exits 0 whenever that file was written — including `status: partial` and `status: unable` — because a failed step must still leave a deliverable behind. Without a semantic layer the export is annotated from cue verbs and every record is flagged `needs_review`; an empty `assertions.json` is not a deliverable.
 
 ## Pipeline (4 commands + 1 gate)
 
@@ -75,6 +86,10 @@ A `cid` that does not exist in `bound.json` is rejected with exit 4: the model m
 | A candidate has no sentence to bind to | `bind_failure`, and the claim is listed in `uncertainty`, not dropped silently |
 | A sentence cannot be split without producing a fragment | keep it whole; a wide claim is better than an unjudgeable fragment |
 | More claims than the model budget | annotate in passes; `status: partial` until every candidate is either annotated or listed as unannotated |
+| No `semantic_fill.json` at all | annotate from cue verbs, flag every record `needs_review` + `relation_heuristic`, `status: partial`, reason `degraded_annotation`; never export an empty assertion list |
+| A quote fails only because of typesetting | comparison runs on a normalised copy: a line-break hyphen, a soft hyphen and curly vs straight quotes match; a changed digit still fails |
+| `output_contract` field names not recognised | the field is left empty and listed in `uncertainty` as `contract_field_unmapped`, never filled with a guessed value |
+| Any step exits non-zero | `run_case.py` records the failed step, still writes `result.json`, and exits 0 so the caller gets a partial deliverable |
 
 ## Rules
 
@@ -88,14 +103,21 @@ A `cid` that does not exist in `bound.json` is rejected with exit 4: the model m
 
 ## Files
 
-- `scripts/paper_to_sentences.py` — page-aware extractor (pymupdf → pdfplumber → pypdf → pdftotext, or plain text), section detection including headings glued to the first sentence, sentence splitting with abbreviation handling.
+- `scripts/run_case.py` — one-command entry point: picks the paper, runs the four passes, validates, writes `result.json` in every case.
+- `scripts/textnorm.py` — normalisation for verbatim comparison (NFKC, soft hyphen, dashes, curly quotes, line-break hyphen, whitespace) so typesetting is not mistaken for tampering.
+- `scripts/paper_to_sentences.py` — page-aware extractor (pymupdf → pdfplumber → pypdf → pdftotext; plain text; docx via python-docx or the word/document.xml fallback; HTML; notebook cells), section detection including headings glued to the first sentence, sentence splitting with abbreviation handling.
 - `scripts/split_claims.py` — coordination-marker splitting with a subject+finite-verb test, so fragments fall back to the whole sentence; atomicity hints per candidate.
 - `scripts/bind_evidence.py` — minimal-span trimming around numbers, verbatim verification, direct vs indirect evidence labelling.
 - `scripts/build_nanopub.py` — record assembly, JSON-LD manifest, evidence CSV, gap and status computation.
-- `scripts/validate_nanopub.py` — assertion-in-source, quote-on-page, atomicity, relation vocabulary, subject/object confusion, duplicates, JSON-LD integrity, resource limits.
-- `schema/assertion_schema.json` — field dictionary and atomicity rule; `schema/result_schema.json` — deliverable contract.
+- `scripts/validate_nanopub.py` — assertion-in-source, quote-on-page, atomicity, relation vocabulary, subject/object confusion, duplicates, JSON-LD integrity, resource limits.- `schema/assertion_schema.json` — field dictionary and atomicity rule; `schema/result_schema.json` — deliverable contract.
 - `references/relations.json` — 19 controlled relations with inverse pairs and direction rules.
 - `examples/synthetic_paper.txt` — the fixture paper; `examples/assertions-20.json` — 20 format records on it, explicitly a fixture; `examples/worked_example.md` — the pipeline walked through.
-- `selftest/run_selftest.py` — one command, 20 checks, four injected faults; `selftest/README.md` — what it covers.
+- `selftest/run_selftest.py` — one command, 31 checks, four injected faults; `selftest/README.md` — what it covers.
 
-Requires Python 3.9+. A PDF extractor is optional: without one the run reports `no_pdf_extractor` and says which extractors it tried.
+Requires Python 3.9+. A PDF extractor is optional: without one the run reports `no_pdf_extractor` and says which extractors it tried. `docx`, `html` and `ipynb` inputs need no extra package beyond `python-docx` for docx paragraphs (the XML fallback covers its absence).
+
+## Changelog
+
+- r1 — pipeline, validator, 20 format records. Submitted, 61.00.
+- r2 — shipped example fixed: three relations outside the vocabulary carry `relation_unmapped`, matching rule 6 and the validator.
+- r3 — one-command `run_case.py` with `$SKILL_DIR` paths and exit-0-on-partial; heuristic annotation when no semantic layer exists (records are never empty, always flagged); normalised verbatim matching via `textnorm.py`; docx/HTML/notebook input; contract fields mapped by meaning with unmapped names reported instead of guessed; contract fields also flattened to the top level of `result.json`; self-test 20 → 31 checks.

@@ -20,6 +20,13 @@ import re
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+try:
+    from textnorm import contains as text_contains
+except ImportError:  # bounded fallback: plain substring test
+    def text_contains(haystack: str, needle: str) -> bool:
+        return bool(needle) and needle in haystack
+
 MAX_QUOTE = 200
 MIN_QUOTE = 30
 NUMBER = re.compile(r"(?<![A-Za-z])\d+(?:\.\d+)?\s*%?")
@@ -74,13 +81,16 @@ def main() -> int:
             failures.append({"cid": c["cid"], "reason": "sentence_missing", "sid": c["sid"]})
             continue
         quote = trim_to_numbers(c["text"])
-        # a quote must be a verbatim slice of the source sentence
-        if quote not in sen["text"]:
+        # a quote must be a verbatim slice of the source sentence; typesetting
+        # differences (line-break hyphen, curly quotes) are normalised away, a
+        # changed character is not
+        if not text_contains(sen["text"], quote):
             failures.append({"cid": c["cid"], "reason": "quote_not_verbatim", "quote": quote[:80]})
             continue
         if len(quote) < MIN_QUOTE and len(sen["text"]) >= MIN_QUOTE:
             failures.append({"cid": c["cid"], "reason": "quote_too_short_to_support", "quote": quote})
             continue
+        start = sen["text"].find(quote)
         claims.append({
             "cid": c["cid"],
             "assertion_text": c["text"],
@@ -92,8 +102,8 @@ def main() -> int:
                 "page": sen["page"],
                 "para": sen["para"],
                 "sid": sen["sid"],
-                "span_in_sentence": {"start": sen["text"].find(quote),
-                                     "end": sen["text"].find(quote) + len(quote)},
+                "span_in_sentence": {"start": start,
+                                     "end": start + len(quote) if start >= 0 else -1},
                 "type": evidence_type(quote),
                 "chars": len(quote),
             },
