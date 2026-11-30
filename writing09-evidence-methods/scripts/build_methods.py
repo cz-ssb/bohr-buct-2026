@@ -448,6 +448,26 @@ def render(params: list[dict], fill: dict, case_id: str, contract: list[str],
     return "\n".join(lines) + "\n", coverage
 
 
+def coverage_from_text(text: str) -> dict:
+    """Count body lines under each of the eight sections in a chapter written by the caller.
+
+    Used with --keep-chapter: the author writes methods.md, this only measures whether
+    each required element group actually has content, so a hand-written chapter is
+    judged by the same yardstick as a rendered one.
+    """
+    counts: dict[str, int] = {}
+    current: str | None = None
+    for line in text.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("## "):
+            current = stripped[3:].strip()
+            counts.setdefault(current, 0)
+        elif current and stripped:
+            counts[current] += 1
+    return {key: counts.get(title, 0) for key, title, _hint in SECTIONS
+            if key in REQUIRED_BLOCKS}
+
+
 def write_csv(path: Path, header: list[str], rows: list[list]) -> None:
     with path.open("w", encoding="utf-8", newline="") as f:
         w = csv.writer(f)
@@ -464,6 +484,8 @@ def main() -> int:
     ap.add_argument("--fill")
     ap.add_argument("--case-id")
     ap.add_argument("--strict", action="store_true")
+    ap.add_argument("--keep-chapter", action="store_true",
+                    help="do not overwrite an existing methods.md; measure and check the chapter the caller wrote")
     args = ap.parse_args()
 
     blocks_doc = json.loads(Path(args.blocks).read_text(encoding="utf-8"))
@@ -476,6 +498,10 @@ def main() -> int:
     case = load_json(args.case_json)
     case_id = args.case_id or case.get("case_id") or case.get("id") or "case"
     contract = contract_fields(case)
+
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    kept_chapter = bool(args.keep_chapter and (out / "methods.md").exists())
 
     fill = load_json(args.fill)
     degraded = not fill or not any(fill.get(k) for k in ("steps", "settings", "datasets", "controls", "limitations", "repro"))
@@ -507,10 +533,14 @@ def main() -> int:
                          ensure_ascii=False, indent=2), file=sys.stderr)
         return 4
 
-    text, coverage = render(params, fill, case_id, contract, degraded)
-    out = Path(args.out)
-    out.mkdir(parents=True, exist_ok=True)
-    (out / "methods.md").write_text(text, encoding="utf-8")
+    if kept_chapter:
+        # the caller wrote the chapter; keep it and measure it instead of replacing it
+        text = (out / "methods.md").read_text(encoding="utf-8")
+        coverage = coverage_from_text(text)
+        degraded = False
+    else:
+        text, coverage = render(params, fill, case_id, contract, degraded)
+        (out / "methods.md").write_text(text, encoding="utf-8")
 
     write_csv(out / "parameters.csv",
               ["param_id", "name", "value_raw", "value_num", "unit", "target", "source", "status", "occurrences"],
@@ -587,6 +617,10 @@ def main() -> int:
         uncertainty.append({"kind": "degraded_render",
                             "detail": "no semantic layer was supplied; every [auto] line is assembled from "
                                       "material facts and every unresolved item is a question in section 8"})
+    if kept_chapter:
+        uncertainty.append({"kind": "caller_written_chapter",
+                            "detail": "methods.md was written by the caller and kept as-is; the parameter and "
+                                      "evidence tables and the contract fields were derived from the materials"})
 
     result = dict(filled)
     result.update({

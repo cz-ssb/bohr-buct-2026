@@ -17,20 +17,35 @@ Extract first. Draft second. Invent nothing.
 
 - **Input**: a case directory with `case.json` and `task.md`, plus the project material — configuration files (`*.yaml`, `*.json`, `*.toml`, `*.ini`), training and evaluation logs, source code, dataset documentation, environment files and the commands actually used. Material is read by extension, so a PDF, a DOCX, an XLSX or a notebook in that directory is extracted with its own parser instead of being skipped; a format that cannot be read is named in `sources.skipped` with a reason.
 - **Outputs** (write to the output dir, default `/app/output`): `methods.md`, `parameters.csv`, `evidence.csv`, `gaps.json`, `result.json` carrying every field of `case.json → output_contract` plus `case_id`, `status`, `sources`, `uncertainty`, `change_log`. Contract fields are also flattened onto `result.json` itself, because a field the contract names must be reachable at the top level, not only inside a sub-object.
-- **Division of labour**: addresses, values, tables and checks come from scripts. The model writes only the semantic layer — step wording, dataset narrative, control reasoning, limitation scope — and may only cite parameter ids and evidence blocks that already exist.
+- **Division of labour**: scripts supply addresses, the parameter register, the evidence table and the gate. **You write the chapter.** An auto-rendered chapter is a fallback for when there is no time to write, not the product — it is formatted correctly and reads like a form.
 
-## Runtime entry point
+## How to work (primary path)
 
-The evaluator runs one command per case. Everything below is a decomposition of this:
+1. Read `case.json → output_contract` first and write down the field names you must fill. They decide the shape of `result.json`, not the prose.
+2. Read the material yourself before running anything. A log line tells you a stage; a config tells you a value; a code default tells you nothing about what was actually run. Notice the formats present — PDF, DOCX, XLSX and notebooks included.
+3. Build the parameter register. `extract_params.py` can draft it, but you are responsible for what ends in it: every row needs a value, a unit, a target and an address (`path#L12`, `path#p3`, `Sheet1!B4`). Where two sources disagree, keep both and mark `conflict`.
+4. **Write the eight sections.** Steps as input → operation → output → decision condition, never four operations compressed into one sentence. Setup split by train / eval / test, with hardware, software versions, seed and run count. Parameters referenced to the register by id. Datasets with name, version, scale, preprocessing and split, and what each subset is for. Controls with baseline version, budget parity and statistic. Reproducibility as a checklist a stranger can execute. Limitations naming a failure scenario and a scope. Open items as questions for the author.
+5. Run the gate. `validate_submission.py --strict` reports a number in the prose that the register cannot support, a dangling address, an empty section, an invented limit. Fix until it is clean — a violation is not a warning to ship.
+6. Write `result.json`: every contract field, `case_id`, `status`, `sources`, `uncertainty`, `change_log`.
+
+The chapter that scores is the one you actually wrote from the material. Skipping step 2 and calling `run_case.py` produces something structurally complete and semantically thin — a form, not a chapter. Only take that route when the budget is short or the material is plain text you have already read.
+
+## Fallback: one-command draft
+
+When you need a deliverable on disk before you have written anything, or when the material is plain-text and you have no time left:
 
 ```bash
 python "$SKILL_DIR/scripts/run_case.py" --input /input --work /app/work --out /app/output
 # SKILL_DIR=/skills/weekly-skill when the skill is installed by the platform
 ```
 
-It writes `result.json` even when a step fails, with `status: partial` or `unable` and the failing step named in `status_reasons`; it returns 0 whenever a result file exists, so a broken case never looks like a missing deliverable. Pass `--fill <file>` when a semantic layer exists; without it the chapter is auto-rendered from material facts (see below).
+It writes `result.json` even when a step fails, with `status: partial` or `unable` and the failing step named in `status_reasons`; it returns 0 whenever a result file exists, so a broken case never looks like a missing deliverable.
 
-## Pipeline (4 commands + 1 gate)
+`build_methods.py` is a renderer: it fills eight sections from material facts, marks every auto-written line `[auto]`, keeps `status: partial` and moves each unresolved element into section 8 as a question. That is the fallback shape. If you wrote the chapter yourself, skip the renderer and run only the gate — `validate_submission.py` reads the `methods.md` you produced.
+
+## Manual stages (optional)
+
+Only when a pass needs inspecting. The primary path above does not require these.
 
 ```bash
 SKILL_DIR=${SKILL_DIR:-/skills/weekly-skill}
@@ -41,15 +56,17 @@ python "$SKILL_DIR/scripts/collect_materials.py" --materials /input --out work/b
 # 2. pull every parameter out with its address; conflicts are reported, not resolved
 python "$SKILL_DIR/scripts/extract_params.py" --blocks work/blocks.json --out work/params.json
 
-# 3. render the chapter and check prose against the parameter register
+# 3. optional: let the renderer draft the eight sections instead of writing them yourself
 python "$SKILL_DIR/scripts/build_methods.py" --blocks work/blocks.json --params work/params.json \
-    --out app/output --case-json /input/case.json --fill app/output/semantic_fill.json
+    --out /app/output --case-json /input/case.json [--fill /app/output/semantic_fill.json]
 
 # 4. gate: a violation is something to fix, not something to ship
-python "$SKILL_DIR/scripts/validate_submission.py" --dir app/output --strict --skill-root "$SKILL_DIR"
+python "$SKILL_DIR/scripts/validate_submission.py" --dir /app/output --strict --skill-root "$SKILL_DIR"
 ```
 
-`--fill` is optional. Without it, `build_methods.py` renders all eight sections from material facts, marks each auto line `[auto]`, keeps `status: partial`, records `degraded_render` in `uncertainty`, and turns every unresolved element into a question in section 8. An empty section is worse than an auto-written one: a reader cannot tell "the materials are silent" from "the author forgot".
+`--fill` is optional in either case. Without it, `build_methods.py` renders all eight sections from material facts, marks each auto line `[auto]`, keeps `status: partial`, records `degraded_render` in `uncertainty`, and turns every unresolved element into a question in section 8. An empty section is worse than an auto-written one: a reader cannot tell "the materials are silent" from "the author forgot".
+
+If you write `methods.md` yourself, `semantic_fill.json` is not needed. Keep the eight `## ` headings from `schema/result_schema.json` and run `build_methods.py --keep-chapter`: the file is left untouched, `coverage_from_text` measures whether each required element group actually has content, the parameter and evidence tables are derived from the materials, and `result.json` is written against the contract. `uncertainty` records `caller_written_chapter` so a reader knows the prose was not machine-assembled.
 
 The model writes `semantic_fill.json` between steps 2 and 3:
 
