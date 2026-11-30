@@ -1,5 +1,5 @@
 {
-  "note": "FORMAT FIXTURE — 20 assertion records on the synthetic paper in examples/synthetic_paper.txt. This is not a real paper and these are not claims from the literature; they exist to show the record shape and the quality flags. Evidence addresses are page + verbatim quote; paragraph ids are abbreviated. Three relations here (`describes`, `holds`, `disappears`) are outside references/relations.json on purpose: at runtime an unmapped relation must carry the quality_flag relation_unmapped, and this fixture shows the vocabulary gap rather than hiding it. | Fixture note: records np-demo-002, np-demo-013, np-demo-014 carry a relation outside references/relations.json and are flagged relation_unmapped, so this file passes the same validator the skill ships.",
+  "note": "FORMAT FIXTURE — 20 assertion records on the synthetic paper in examples/synthetic_paper.txt. This is not a real paper and these are not claims from the literature; they exist to show the record shape and the quality flags. Evidence addresses are page + verbatim quote; paragraph ids are abbreviated. Three relations here (`describes`, `holds`, `disappears`) are outside references/relations.json on purpose: at runtime an unmapped relation must carry the quality_flag relation_unmapped, and this fixture shows the vocabulary gap rather than hiding it. | Fixture note: records np-demo-002, np-demo-013, np-demo-014 carry a relation outside references/relations.json and are flagged relation_unmapped, so this file passes the same validator the skill ships. | Field fill: every record carries `direction`, `source`, `section`, and `evidence.sid` / `evidence.chars`. `section` was derived by locating the quote inside the numbered sections of the fixture paper, `sid` is that sentence's ordinal in the paper, `chars` is the exported quote length, and `source` is the fixture's own metadata — not a publication. No value here comes from outside the fixture.",
   "paper": {
     "title": "Sparse Expert Routing Under a Fixed Compute Budget (synthetic fixture)",
     "authors": [
@@ -25,13 +25,28 @@
         "page": 1,
         "para": 1,
         "type": "indirect",
-        "section": "Abstract"
+        "section": "Abstract",
+        "chars": 96,
+        "sid": "s0002"
       },
       "confidence": 0.55,
       "confidence_rationale": "abstract-level claim with no number attached; direction is clear but magnitude is unstated",
       "quality_flags": [
         "abstract_level_claim"
-      ]
+      ],
+      "direction": "subject_to_object",
+      "section": "Abstract",
+      "source": {
+        "title": "Sparse expert routing (synthetic fixture)",
+        "authors": [
+          "Fixture Author"
+        ],
+        "year": 2026,
+        "venue": "synthetic fixture, not a publication",
+        "doi": null,
+        "version": "fixture-r1",
+        "identifier": "np-demo-synthetic-paper"
+      }
     },
     {
       "id": "np-demo-002",
@@ -47,13 +62,28 @@
         "page": 1,
         "para": 1,
         "type": "direct",
-        "section": "Abstract"
+        "section": "Abstract",
+        "chars": 73,
+        "sid": "s0003"
       },
       "confidence": 0.9,
       "confidence_rationale": "self-description of the paper's content; directly quotable",
       "quality_flags": [
         "relation_unmapped"
-      ]
+      ],
+      "direction": "subject_to_object",
+      "section": "Abstract",
+      "source": {
+        "title": "Sparse expert routing (synthetic fixture)",
+        "authors": [
+          "Fixture Author"
+        ],
+        "year": 2026,
+        "venue": "synthetic fixture, not a publication",
+        "doi": null,
+        "version": "fixture-r1",
+        "identifier": "np-demo-synthetic-paper"
+      }
     },
     {
       "id": "np-demo-003",
@@ -70,11 +100,26 @@
         "page": 1,
         "para": 1,
         "type": "direct",
-        "section": "Abstract"
+        "section": "Abstract",
+        "chars": 52,
+        "sid": "s0003"
       },
       "confidence": 0.92,
       "confidence_rationale": "evaluation setup stated explicitly, dataset version included",
-      "quality_flags": []
+      "quality_flags": [],
+      "direction": "subject_to_object",
+      "section": "Abstract",
+      "source": {
+        "title": "Sparse expert routing (synthetic fixture)",
+        "authors": [
+          "Fixture Author"
+        ],
+        "year": 2026,
+        "venue": "synthetic fixture, not a publication",
+        "doi": null,
+        "version": "fixture-r1",
+        "identifier": "np-demo-synthetic-paper"
+      }
     },
     {
       "id": "np-demo-004",
@@ -90,13 +135,28 @@
         "page": 1,
         "para": 2,
         "type": "indirect",
-        "section": "Introduction"
+        "section": "Introduction",
+        "chars": 71,
+        "sid": "s0007"
       },
       "confidence": 0.6,
       "confidence_rationale": "assertion about the literature rather than a measurement; supports a motivation, not a result",
       "quality_flags": [
         "literature_claim"
-      ]
+      ],
+      "direction": "subject_to_object",
+      "section": "1. Introduction",
+      "source": {
+        "title": "Sparse expert routing (synthetic fixture)",
+        "authors": [
+          "Fixture Author"
+        ],
+        "year": 2026,
+        "venue": "synthetic fixture, not a publication",
+        "doi": null,
+        "version": "fixture-r1",
+        "identifier": "np-demo-synthetic-paper"
+      }
     },
     {
       "id": "np-demo-005",
@@ -112,13 +172,28 @@
         "page": 1,
         "para": 2,
         "type": "indirect",
-        "section": "Introduction"
+        "section": "Introduction",
+        "chars": 84,
+        "sid": "s0006"
       },
       "confidence": 0.7,
       "confidence_rationale": "second-hand result quoted from the source paper; the 40% belongs to the cited work, not to this paper",
       "quality_flags": [
         "attributed_not_reproduced"
-      ]
+      ],
+      "direction": "subject_to_object",
+      "section": "1. Introduction",
+      "source": {
+        "title": "Sparse expert routing (synthetic fixture)",
+        "authors": [
+          "Fixture Author"
+        ],
+        "year": 2026,
+        "venue": "synthetic fixture, not a publication",
+        "doi": null,
+        "version": "fixture-r1",
+        "identifier": "np-demo-synthetic-paper"
+      }
     },
     {
       "id": "np-demo-006",
@@ -136,11 +211,26 @@
         "page": 1,
         "para": 3,
         "type": "direct",
-        "section": "Method"
+        "section": "Method",
+        "chars": 102,
+        "sid": "s0010"
       },
       "confidence": 0.95,
       "confidence_rationale": "every quantity in the claim is stated in the quoted sentence",
-      "quality_flags": []
+      "quality_flags": [],
+      "direction": "subject_to_object",
+      "section": "2. Method",
+      "source": {
+        "title": "Sparse expert routing (synthetic fixture)",
+        "authors": [
+          "Fixture Author"
+        ],
+        "year": 2026,
+        "venue": "synthetic fixture, not a publication",
+        "doi": null,
+        "version": "fixture-r1",
+        "identifier": "np-demo-synthetic-paper"
+      }
     },
     {
       "id": "np-demo-007",
@@ -157,13 +247,28 @@
         "page": 1,
         "para": 3,
         "type": "direct",
-        "section": "Method"
+        "section": "Method",
+        "chars": 51,
+        "sid": "s0011"
       },
       "confidence": 0.93,
       "confidence_rationale": "two quantities in one sentence; both are stated, neither is inferred",
       "quality_flags": [
         "multiple_facts_in_one_record"
-      ]
+      ],
+      "direction": "subject_to_object",
+      "section": "2. Method",
+      "source": {
+        "title": "Sparse expert routing (synthetic fixture)",
+        "authors": [
+          "Fixture Author"
+        ],
+        "year": 2026,
+        "venue": "synthetic fixture, not a publication",
+        "doi": null,
+        "version": "fixture-r1",
+        "identifier": "np-demo-synthetic-paper"
+      }
     },
     {
       "id": "np-demo-008",
@@ -181,11 +286,26 @@
         "page": 1,
         "para": 3,
         "type": "direct",
-        "section": "Method"
+        "section": "Method",
+        "chars": 99,
+        "sid": "s0013"
       },
       "confidence": 0.94,
       "confidence_rationale": "stopping rule fully specified in the quote",
-      "quality_flags": []
+      "quality_flags": [],
+      "direction": "subject_to_object",
+      "section": "2. Method",
+      "source": {
+        "title": "Sparse expert routing (synthetic fixture)",
+        "authors": [
+          "Fixture Author"
+        ],
+        "year": 2026,
+        "venue": "synthetic fixture, not a publication",
+        "doi": null,
+        "version": "fixture-r1",
+        "identifier": "np-demo-synthetic-paper"
+      }
     },
     {
       "id": "np-demo-009",
@@ -203,13 +323,28 @@
         "page": 1,
         "para": 3,
         "type": "direct",
-        "section": "Method"
+        "section": "Method",
+        "chars": 68,
+        "sid": "s0014"
       },
       "confidence": 0.93,
       "confidence_rationale": "evaluation settings separated from training settings in the source itself",
       "quality_flags": [
         "multiple_facts_in_one_record"
-      ]
+      ],
+      "direction": "subject_to_object",
+      "section": "2. Method",
+      "source": {
+        "title": "Sparse expert routing (synthetic fixture)",
+        "authors": [
+          "Fixture Author"
+        ],
+        "year": 2026,
+        "venue": "synthetic fixture, not a publication",
+        "doi": null,
+        "version": "fixture-r1",
+        "identifier": "np-demo-synthetic-paper"
+      }
     },
     {
       "id": "np-demo-010",
@@ -226,11 +361,26 @@
         "page": 2,
         "para": 1,
         "type": "direct",
-        "section": "Results"
+        "section": "Results",
+        "chars": 44,
+        "sid": "s0017"
       },
       "confidence": 0.96,
       "confidence_rationale": "number and metric both inside the quote; page-level location verified",
-      "quality_flags": []
+      "quality_flags": [],
+      "direction": "subject_to_object",
+      "section": "3. Results",
+      "source": {
+        "title": "Sparse expert routing (synthetic fixture)",
+        "authors": [
+          "Fixture Author"
+        ],
+        "year": 2026,
+        "venue": "synthetic fixture, not a publication",
+        "doi": null,
+        "version": "fixture-r1",
+        "identifier": "np-demo-synthetic-paper"
+      }
     },
     {
       "id": "np-demo-011",
@@ -247,11 +397,26 @@
         "page": 2,
         "para": 1,
         "type": "direct",
-        "section": "Results"
+        "section": "Results",
+        "chars": 33,
+        "sid": "s0017"
       },
       "confidence": 0.96,
       "confidence_rationale": "comparison partner stated separately so each number can be checked on its own",
-      "quality_flags": []
+      "quality_flags": [],
+      "direction": "subject_to_object",
+      "section": "3. Results",
+      "source": {
+        "title": "Sparse expert routing (synthetic fixture)",
+        "authors": [
+          "Fixture Author"
+        ],
+        "year": 2026,
+        "venue": "synthetic fixture, not a publication",
+        "doi": null,
+        "version": "fixture-r1",
+        "identifier": "np-demo-synthetic-paper"
+      }
     },
     {
       "id": "np-demo-012",
@@ -269,14 +434,29 @@
         "page": 2,
         "para": 1,
         "type": "direct",
-        "section": "Results"
+        "section": "Results",
+        "chars": 105,
+        "sid": "s0018"
       },
       "confidence": 0.9,
       "confidence_rationale": "two coupled effects in one sentence; kept together because the compute saving is part of the claim's meaning",
       "quality_flags": [
         "compound_claim_intentional",
         "causal_plus_comparison"
-      ]
+      ],
+      "direction": "subject_to_object",
+      "section": "3. Results",
+      "source": {
+        "title": "Sparse expert routing (synthetic fixture)",
+        "authors": [
+          "Fixture Author"
+        ],
+        "year": 2026,
+        "venue": "synthetic fixture, not a publication",
+        "doi": null,
+        "version": "fixture-r1",
+        "identifier": "np-demo-synthetic-paper"
+      }
     },
     {
       "id": "np-demo-013",
@@ -292,13 +472,28 @@
         "page": 2,
         "para": 1,
         "type": "direct",
-        "section": "Results"
+        "section": "Results",
+        "chars": 53,
+        "sid": "s0019"
       },
       "confidence": 0.85,
       "confidence_rationale": "scope statement; the range bounds the claim instead of generalising it",
       "quality_flags": [
         "relation_unmapped"
-      ]
+      ],
+      "direction": "subject_to_object",
+      "section": "3. Results",
+      "source": {
+        "title": "Sparse expert routing (synthetic fixture)",
+        "authors": [
+          "Fixture Author"
+        ],
+        "year": 2026,
+        "venue": "synthetic fixture, not a publication",
+        "doi": null,
+        "version": "fixture-r1",
+        "identifier": "np-demo-synthetic-paper"
+      }
     },
     {
       "id": "np-demo-014",
@@ -315,14 +510,29 @@
         "page": 2,
         "para": 1,
         "type": "direct",
-        "section": "Results"
+        "section": "Results",
+        "chars": 70,
+        "sid": "s0019"
       },
       "confidence": 0.87,
       "confidence_rationale": "the failure boundary is the most useful part of the result; 'roughly' is preserved rather than tightened",
       "quality_flags": [
         "approximate_value",
         "relation_unmapped"
-      ]
+      ],
+      "direction": "subject_to_object",
+      "section": "3. Results",
+      "source": {
+        "title": "Sparse expert routing (synthetic fixture)",
+        "authors": [
+          "Fixture Author"
+        ],
+        "year": 2026,
+        "venue": "synthetic fixture, not a publication",
+        "doi": null,
+        "version": "fixture-r1",
+        "identifier": "np-demo-synthetic-paper"
+      }
     },
     {
       "id": "np-demo-015",
@@ -338,13 +548,28 @@
         "page": 2,
         "para": 1,
         "type": "direct",
-        "section": "Results"
+        "section": "Results",
+        "chars": 92,
+        "sid": "s0020"
       },
       "confidence": 0.75,
       "confidence_rationale": "hedged claim; the hedge is kept word for word, so the record does not assert a generalisation the authors avoided",
       "quality_flags": [
         "claim_hedged_in_source"
-      ]
+      ],
+      "direction": "subject_to_object",
+      "section": "3. Results",
+      "source": {
+        "title": "Sparse expert routing (synthetic fixture)",
+        "authors": [
+          "Fixture Author"
+        ],
+        "year": 2026,
+        "venue": "synthetic fixture, not a publication",
+        "doi": null,
+        "version": "fixture-r1",
+        "identifier": "np-demo-synthetic-paper"
+      }
     },
     {
       "id": "np-demo-016",
@@ -360,14 +585,29 @@
         "page": 2,
         "para": 2,
         "type": "indirect",
-        "section": "Discussion"
+        "section": "Discussion",
+        "chars": 70,
+        "sid": "s0023"
       },
       "confidence": 0.6,
       "confidence_rationale": "'suggest' marks an interpretation; relation direction is taken from 'matters more than'",
       "quality_flags": [
         "claim_hedged_in_source",
         "interpretation_not_measurement"
-      ]
+      ],
+      "direction": "subject_to_object",
+      "section": "4. Discussion",
+      "source": {
+        "title": "Sparse expert routing (synthetic fixture)",
+        "authors": [
+          "Fixture Author"
+        ],
+        "year": 2026,
+        "venue": "synthetic fixture, not a publication",
+        "doi": null,
+        "version": "fixture-r1",
+        "identifier": "np-demo-synthetic-paper"
+      }
     },
     {
       "id": "np-demo-017",
@@ -383,13 +623,28 @@
         "page": 2,
         "para": 2,
         "type": "direct",
-        "section": "Discussion"
+        "section": "Discussion",
+        "chars": 60,
+        "sid": "s0024"
       },
       "confidence": 0.85,
       "confidence_rationale": "the ceiling value is quoted, so the record cannot be read as a typical gain",
       "quality_flags": [
         "upper_bound_only"
-      ]
+      ],
+      "direction": "subject_to_object",
+      "section": "4. Discussion",
+      "source": {
+        "title": "Sparse expert routing (synthetic fixture)",
+        "authors": [
+          "Fixture Author"
+        ],
+        "year": 2026,
+        "venue": "synthetic fixture, not a publication",
+        "doi": null,
+        "version": "fixture-r1",
+        "identifier": "np-demo-synthetic-paper"
+      }
     },
     {
       "id": "np-demo-018",
@@ -406,13 +661,28 @@
         "page": 2,
         "para": 2,
         "type": "direct",
-        "section": "Discussion"
+        "section": "Discussion",
+        "chars": 64,
+        "sid": "s0024"
       },
       "confidence": 0.88,
       "confidence_rationale": "negation preserved; the record must not be summarised as 'the effect was significant'",
       "quality_flags": [
         "negated_claim"
-      ]
+      ],
+      "direction": "subject_to_object",
+      "section": "4. Discussion",
+      "source": {
+        "title": "Sparse expert routing (synthetic fixture)",
+        "authors": [
+          "Fixture Author"
+        ],
+        "year": 2026,
+        "venue": "synthetic fixture, not a publication",
+        "doi": null,
+        "version": "fixture-r1",
+        "identifier": "np-demo-synthetic-paper"
+      }
     },
     {
       "id": "np-demo-019",
@@ -428,11 +698,26 @@
         "page": 3,
         "para": 1,
         "type": "direct",
-        "section": "Limitations"
+        "section": "Limitations",
+        "chars": 93,
+        "sid": "s0027"
       },
       "confidence": 0.9,
       "confidence_rationale": "an explicit limitation; it bounds every other numeric record in the export",
-      "quality_flags": []
+      "quality_flags": [],
+      "direction": "subject_to_object",
+      "section": "5. Limitations",
+      "source": {
+        "title": "Sparse expert routing (synthetic fixture)",
+        "authors": [
+          "Fixture Author"
+        ],
+        "year": 2026,
+        "venue": "synthetic fixture, not a publication",
+        "doi": null,
+        "version": "fixture-r1",
+        "identifier": "np-demo-synthetic-paper"
+      }
     },
     {
       "id": "np-demo-020",
@@ -449,13 +734,28 @@
         "page": 3,
         "para": 2,
         "type": "direct",
-        "section": "Conclusion"
+        "section": "Conclusion",
+        "chars": 98,
+        "sid": "s0031"
       },
       "confidence": 0.82,
       "confidence_rationale": "reproduction condition stated in the sentence; the quote is trimmed to the claim and the condition is kept as a qualifier",
       "quality_flags": [
         "quote_trimmed_at_condition_boundary"
-      ]
+      ],
+      "direction": "subject_to_object",
+      "section": "6. Conclusion",
+      "source": {
+        "title": "Sparse expert routing (synthetic fixture)",
+        "authors": [
+          "Fixture Author"
+        ],
+        "year": 2026,
+        "venue": "synthetic fixture, not a publication",
+        "doi": null,
+        "version": "fixture-r1",
+        "identifier": "np-demo-synthetic-paper"
+      }
     }
   ]
 }
