@@ -7,6 +7,8 @@ metadata:
 
 # Methods and Experiments Chapter
 
+> **中文速览**：把散落的配置文件、训练日志、代码、数据说明整理成一份可复做的方法与实验章节。参数表里每个值都带 `路径#行/页` 地址，正文里出现的数字必须能在参数表里找到；材料自己矛盾时同时保留两个值并交给作者确认，绝不挑一个更像对的填上。一条命令即可产出八节成稿：`python "$SKILL_DIR/scripts/run_case.py" --input /input --work /app/work --out /app/output`。未提供语义层时自动渲染，八节不留空、缺项一律写成待确认问题，状态标 `partial`。扫描件无文本层只报"读不出"，不猜内容。
+
 A methods chapter is not prose about an experiment; it is a claim that someone else can repeat the experiment. That claim fails for a small number of very specific reasons — a learning rate with no source, a batch size that disagrees between the config and the log, a split ratio nobody wrote down, a "baseline" that was never described — and this skill is organised around blocking those reasons rather than around writing smoothly.
 
 Extract first. Draft second. Invent nothing.
@@ -118,5 +120,5 @@ Requires Python 3.9+ and the standard library only; a PDF extractor is optional 
 ## Changelog
 
 - **r3 (2026-11-30)** — Added `run_case.py` and `doc_extract.py`; PDF/DOCX/XLSX/HTML/notebook material is now read instead of skipped; `--fill` became optional with an auto-render that never leaves a blank section; `output_contract` is mapped by meaning and flattened onto `result.json`; Chinese parameter aliases and Chinese `：` syntax added; `weight_decay)` and `learning_rate`→`earning_rate` value/parse defects fixed; parameter addresses may be `#pN` / `Sheet!rN` / `#cN`. Self-test 16 → 24 checks.
-- **r2 (2026-11-26)** — First deterministic pipeline: blocks with line addresses, parameter register with conflict detection, eight-section render, contract validator, 16-check self-test. Scored 68.67.
-- **r1 (2026-11-25)** — Prompt-driven checklist version. Scored 72.67.
+- **r2 (2026-11-26)** — First deterministic pipeline: blocks with line addresses, parameter register with conflict detection, eight-section render, contract validator, 16-check self-test.
+- **r1 (2026-11-25)** — Prompt-driven checklist version.

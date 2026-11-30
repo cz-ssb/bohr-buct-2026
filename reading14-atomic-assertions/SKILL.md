@@ -7,6 +7,8 @@ metadata:
 
 # Atomic Assertion Nanopublication
 
+> **中文速览**：把一篇论文拆成一条条能单独判断真假的断言，每条配最短的逐字证据、页码与段落位置，导出 `assertions.json` 与 JSON-LD。三件事最容易毁掉这种导出——整段塞进一个断言字段、证据被改写而不是照抄、关系方向反了——流程就是围着这三件事设卡。一条命令：`python "$SKILL_DIR/scripts/run_case.py" --input /input --work /app/work --out /app/output`。未提供语义层时按动词启发式标注，每条记录带 `needs_review`，断言数量绝不为空。PDF 无文本层只报"读不出"，不用 OCR 编造文字。
+
 A summary compresses a paper. A nanopublication does the opposite: it splits the paper into claims small enough that each one can be judged true or false on its own, and gives every claim the shortest piece of text that proves it and the address where that text lives.
 
 The three things that destroy this kind of export, in order of frequency: a paragraph inside one `assertion` field, an evidence quote that was paraphrased instead of copied, and a relation whose direction was reversed. The pipeline is arranged to block those three.
@@ -30,23 +32,28 @@ python "$SKILL_DIR/scripts/run_case.py" --input /input --work /app/work --out /a
 
 ## Pipeline (4 commands + 1 gate)
 
+Run these only when a step has to be inspected or re-run by hand; `run_case.py` already chains them. All paths are anchored on `$SKILL_DIR` so the working directory does not matter.
+
 ```bash
+SKILL_DIR=${SKILL_DIR:-/skills/weekly-skill}
+
 # 1. paper -> page / paragraph / sentence structure
-python scripts/paper_to_sentences.py --input <paper.pdf|paper.txt> --out work/sentences.json
+python "$SKILL_DIR/scripts/paper_to_sentences.py" --input <paper.pdf|paper.txt> --out work/sentences.json
 
 # 2. sentences -> claim candidates; splitting is opt-in and a fragment falls back to the whole sentence
-python scripts/split_claims.py --sentences work/sentences.json --out work/candidates.json
+python "$SKILL_DIR/scripts/split_claims.py" --sentences work/sentences.json --out work/candidates.json
 
 # 3. candidates -> minimal verbatim evidence spans, each verified against the page text
-python scripts/bind_evidence.py --sentences work/sentences.json \
+python "$SKILL_DIR/scripts/bind_evidence.py" --sentences work/sentences.json \
     --candidates work/candidates.json --out work/bound.json --evidence-csv work/evidence.csv
 
-# 4. bound evidence + semantic layer -> assertions.json and JSON-LD
-python scripts/build_nanopub.py --sentences work/sentences.json --bound work/bound.json \
-    --out app/output --case-json <case.json> --fill app/output/semantic_fill.json
+# 4. bound evidence + optional semantic layer -> assertions.json and JSON-LD
+#    omit --fill and the export is annotated heuristically, every record flagged needs_review
+python "$SKILL_DIR/scripts/build_nanopub.py" --sentences work/sentences.json --bound work/bound.json \
+    --out /app/output --case-json <case.json> [--fill /app/output/semantic_fill.json]
 
 # 5. gate: a violation means fix, not ship
-python scripts/validate_nanopub.py --dir app/output --sentences work/sentences.json --strict --skill-root .
+python "$SKILL_DIR/scripts/validate_nanopub.py" --dir /app/output --sentences work/sentences.json --strict --skill-root "$SKILL_DIR"
 ```
 
 `semantic_fill.json`:
@@ -109,7 +116,8 @@ A `cid` that does not exist in `bound.json` is rejected with exit 4: the model m
 - `scripts/split_claims.py` — coordination-marker splitting with a subject+finite-verb test, so fragments fall back to the whole sentence; atomicity hints per candidate.
 - `scripts/bind_evidence.py` — minimal-span trimming around numbers, verbatim verification, direct vs indirect evidence labelling.
 - `scripts/build_nanopub.py` — record assembly, JSON-LD manifest, evidence CSV, gap and status computation.
-- `scripts/validate_nanopub.py` — assertion-in-source, quote-on-page, atomicity, relation vocabulary, subject/object confusion, duplicates, JSON-LD integrity, resource limits.- `schema/assertion_schema.json` — field dictionary and atomicity rule; `schema/result_schema.json` — deliverable contract.
+- `scripts/validate_nanopub.py` — assertion-in-source, quote-on-page, atomicity, relation vocabulary, subject/object confusion, duplicates, JSON-LD integrity, resource limits.
+- `schema/assertion_schema.json` — field dictionary and atomicity rule; `schema/result_schema.json` — deliverable contract.
 - `references/relations.json` — 19 controlled relations with inverse pairs and direction rules.
 - `examples/synthetic_paper.txt` — the fixture paper; `examples/assertions-20.json` — 20 format records on it, explicitly a fixture; `examples/worked_example.md` — the pipeline walked through.
 - `selftest/run_selftest.py` — one command, 31 checks, four injected faults; `selftest/README.md` — what it covers.
@@ -118,6 +126,6 @@ Requires Python 3.9+. A PDF extractor is optional: without one the run reports `
 
 ## Changelog
 
-- r1 — pipeline, validator, 20 format records. Submitted, 61.00.
+- r1 — pipeline, validator, 20 format records.
 - r2 — shipped example fixed: three relations outside the vocabulary carry `relation_unmapped`, matching rule 6 and the validator.
 - r3 — one-command `run_case.py` with `$SKILL_DIR` paths and exit-0-on-partial; heuristic annotation when no semantic layer exists (records are never empty, always flagged); normalised verbatim matching via `textnorm.py`; docx/HTML/notebook input; contract fields mapped by meaning with unmapped names reported instead of guessed; contract fields also flattened to the top level of `result.json`; self-test 20 → 31 checks.

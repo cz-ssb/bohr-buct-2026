@@ -8,19 +8,32 @@ A three-page paper with headings glued to their first sentence (`3. Results. The
 
 ## Run
 
+One command — no semantic layer, so the export is annotated heuristically and every record carries `needs_review`:
+
 ```bash
-python scripts/paper_to_sentences.py --input examples/synthetic_paper.txt --out work/sentences.json
+SKILL_DIR=${SKILL_DIR:-/skills/weekly-skill}
+python "$SKILL_DIR/scripts/run_case.py" --input <case_dir> --paper <paper.pdf>
+# {"case_id":"...","status":"partial","paper":"paper.pdf",
+#  "assertions":20,"contract_fields":4,"failed_step":null,"validation":"ok","seconds":0.4}
+```
+
+`partial` is the expected status: twenty records exist and are checkable, but a heuristic relation mapping is a weaker claim than a written one, and saying so is cheaper than pretending. Supply `semantic_fill.json` and the same command upgrades the records and clears the flag.
+
+Step by step, when a pass needs inspecting:
+
+```bash
+python "$SKILL_DIR/scripts/paper_to_sentences.py" --input examples/synthetic_paper.txt --out work/sentences.json
 # {"status":"ok","extractor":"plain_text","sentences":18,"sections":8}
 
-python scripts/split_claims.py --sentences work/sentences.json --out work/candidates.json
+python "$SKILL_DIR/scripts/split_claims.py" --sentences work/sentences.json --out work/candidates.json
 # {"status":"ok","sentences_in":18,"candidates":20,"split_sentences":8,"flagged":2}
 
-python scripts/bind_evidence.py --sentences work/sentences.json \
+python "$SKILL_DIR/scripts/bind_evidence.py" --sentences work/sentences.json \
     --candidates work/candidates.json --out work/bound.json --evidence-csv work/evidence.csv
 # {"status":"ok","candidates_in":20,"bound":20,"failed":0,"direct":13,"indirect":7}
 
-python scripts/build_nanopub.py --sentences work/sentences.json --bound work/bound.json \
-    --out out --case-json case.json --fill out/semantic_fill.json
+python "$SKILL_DIR/scripts/build_nanopub.py" --sentences work/sentences.json --bound work/bound.json \
+    --out out --case-json case.json [--fill out/semantic_fill.json]
 # {"status":"success","records":20}
 ```
 

@@ -8,6 +8,8 @@ A directory of a small vision project:
 
 ```
 materials/
+├── case.json               supplied by the platform: case_id + output_contract
+├── task.md                 supplied by the platform: what the chapter must cover
 ├── configs/train.yaml      model, lr, batch size, epochs, seed, splits
 ├── configs/eval.yaml       eval batch size, precision, device
 ├── logs/train.log          run header, per-epoch lines, final accuracy
@@ -23,19 +25,33 @@ The material contains one deliberate contradiction: `train_split: 0.8` in `train
 
 ## Run
 
+One command, with no semantic layer supplied — this is what the platform run actually does:
+
 ```bash
-python scripts/collect_materials.py --materials materials --out work/blocks.json
+SKILL_DIR=${SKILL_DIR:-/skills/weekly-skill}
+python "$SKILL_DIR/scripts/run_case.py" --input materials --work work --out out
+# {"case_id":"...","status":"partial","files":8,"contract_fields":5,
+#  "steps":["collect_materials","extract_params","build_methods"],
+#  "failed_step":null,"validation":"ok","seconds":0.6}
+```
+
+`status` is `partial` because the material contradicts itself and no `semantic_fill.json` was written. The chapter is still complete: eight sections, every auto-written line marked `[auto]`, every open element listed as a question. That is the intended behaviour — a deliverable exists before the author is asked anything.
+
+Step by step, when a stage needs inspecting:
+
+```bash
+python "$SKILL_DIR/scripts/collect_materials.py" --materials materials --out work/blocks.json
 # {"status":"ok","files_read":8,"files_skipped":1,"blocks":9}
 
-python scripts/extract_params.py --blocks work/blocks.json --out work/params.json
+python "$SKILL_DIR/scripts/extract_params.py" --blocks work/blocks.json --out work/params.json
 # {"status":"ok","candidates":41,"params":27,"conflicts":1,"confirmed":26}
 
-python scripts/build_methods.py --blocks work/blocks.json --params work/params.json \
-    --out out --case-json case.json --fill out/semantic_fill.json
+python "$SKILL_DIR/scripts/build_methods.py" --blocks work/blocks.json --params work/params.json \
+    --out out --case-json case.json [--fill out/semantic_fill.json]
 # {"status":"partial","params":27,"unsupported_numbers":0,"conflicts":1,
 #  "reasons":["material_conflicts: 1"]}
 
-python scripts/validate_submission.py --dir out --strict --skill-root .
+python "$SKILL_DIR/scripts/validate_submission.py" --dir out --strict --skill-root "$SKILL_DIR"
 # {"status":"ok","checks":{...}}
 ```
 
