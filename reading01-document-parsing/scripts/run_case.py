@@ -1,0 +1,150 @@
+import html
+import re
+from collections import Counter
+from pathlib import Path
+from runtime import dump, issue, main, source
+
+HEADING = re.compile(r"^(?:#\s*)?(?:(\d+(?:\.\d+)*)[\s、.]+\D|(?:Abstract|Introduction|Methods|Results|Discussion|Conclusion|References|摘要|引言|方法|结果|讨论|结论|参考文献)$)", re.I)
+MD_HEADING = re.compile(r"^(#{1,6})\s+(.+)$")
+
+def order(blocks, width):
+    middle = width / 2
+    left = [b for b in blocks if b["bbox"][2] <= middle + 5]
+    right = [b for b in blocks if b["bbox"][0] >= middle - 5 and b not in left]
+    return sorted(blocks, key=lambda b: (b["bbox"][1], b["bbox"][0])) if not left or not right else [
+        b for _, band in sorted(group_bands(blocks, left, right).items())
+        for b in sorted(band, key=lambda b: (b in right, b["bbox"][1], b["bbox"][0]))
+    ]
+
+def group_bands(blocks, left, right):
+    spanning = sorted((b for b in blocks if b not in left and b not in right), key=lambda b: b["bbox"][1])
+    bands = {}
+    for b in blocks:
+        position = next((2*i+1 for i, x in enumerate(spanning) if x is b), None)
+        if position is None:
+            position = 2 * sum(x["bbox"][1] <= b["bbox"][1] for x in spanning)
+        bands.setdefault(position, []).append(b)
+    return bands
+
+def process(args, case):
+    blocks, sections, tables, formulas, problems, evidence, dropped = [], [], [], [], [], [], []
+    backends = set()
+    original = 0
+    for path in sorted(args.input.rglob("*")):
+        if not path.is_file() or path.is_symlink() or path.name == "task.md":
+            continue
+        name = path.relative_to(args.input).as_posix()
+        if path.suffix.lower() in {".md", ".txt"}:
+            backends.add("text")
+            for i, line in enumerate(path.read_text(encoding="utf-8-sig").splitlines(), 1):
+                if line.strip():
+                    blocks.append({"ref":f"{name}#L{i}","text":line,"page":None,"bbox":None,"lines":[{"spans":[{"text":line}]}]})
+                    original += 1
+        if path.suffix.lower() != ".pdf":
+            continue
+        try:
+            import fitz
+        except ImportError:
+            try:
+                from pypdf import PdfReader
+                reader = PdfReader(path)
+                backends.add("pypdf")
+                problems.append(issue(name, "PyMuPDF unavailable; PDF geometry and table structure omitted"))
+                for i, page in enumerate(reader.pages, 1):
+                    text = page.extract_text() or ""
+                    if not text.strip():
+                        problems.append(issue(name, "no extractable text or OCR evidence", f"p{i}"))
+                    for j, line in enumerate(text.splitlines(), 1):
+                        if line.strip():
+                            blocks.append({"ref":f"{name}#p{i}.L{j}","text":line,"page":i,"bbox":None,"lines":[{"spans":[{"text":line}]}]})
+                            original += 1
+            except Exception as exc:
+                problems.append(issue(name, f"PDF unavailable: {type(exc).__name__}"))
+            continue
+        backends.add("PyMuPDF")
+        try:
+            document = fitz.open(path)
+            if document.needs_pass:
+                document.close()
+                raise ValueError("encrypted PDF requires a password")
+        except (OSError, RuntimeError, ValueError) as exc:
+            problems.append(issue(name, str(exc)))
+            continue
+        with document as doc:
+            pages = []
+            for i, page in enumerate(doc, 1):
+                raw = page.get_text("dict", flags=fitz.TEXTFLAGS_DICT & ~fitz.TEXT_PRESERVE_IMAGES)["blocks"]
+                original += len(raw)
+                page_blocks = []
+                for j, block in enumerate(raw, 1):
+                    if not block.get("lines"):
+                        dropped.append({"ref": f"{name}#p{i}.b{j}", "reason": "empty block"})
+                        continue
+                    text = "\n".join("".join(s["text"] for s in line["spans"]) for line in block["lines"])
+                    page_blocks.append({"ref":f"{name}#p{i}.b{j}","text":text,"page":i,"bbox":block["bbox"],"lines":block["lines"],"margin":block["bbox"][1] < 0.08*page.rect.height or block["bbox"][3] > 0.92*page.rect.height})
+                pages.append(order(page_blocks,page.rect.width))
+                if not page_blocks:
+                    problems.append(issue(name,"no extractable text or OCR evidence",f"p{i}"))
+                if hasattr(page, "find_tables") and page_blocks:
+                    try:
+                        for table in page.find_tables().tables:
+                            extracted = table.extract()
+                            cells = []
+                            for r, (row, values) in enumerate(zip(table.rows, extracted), 1):
+                                for c, (bbox, value) in enumerate(zip(row.cells, values), 1):
+                                    cells.append({"row": r, "col": c,
+                                                  "rowspan": None, "colspan": None,
+                                                  "bbox": bbox, "text": value})
+                            if any(cell["bbox"] is None or cell["text"] is None for cell in cells):
+                                problems.append(issue(name, "merged or missing cell geometry needs review", f"p{i}.t{len(tables)+1}"))
+                            tables.append({"page": i, "file": name, "bbox": table.bbox,
+                                           "row_count": len(extracted),
+                                           "col_count": max((len(v) for v in extracted), default=0),
+                                           "merged_cell_geometry": "unresolved",
+                                           "cells": cells})
+                    except (ValueError, RuntimeError) as exc:
+                        problems.append(issue(name,"table extraction: "+str(exc),f"p{i}"))
+            repeated = Counter(b["text"].strip() for page in pages for b in page if b["margin"])
+            for page in pages:
+                for b in page:
+                    margin = b.pop("margin")
+                    if margin and (repeated[b["text"].strip()] > 1 or b["text"].strip().isdigit()):
+                        dropped.append({"ref": b["ref"], "reason": "repeated margin or page number"})
+                    else:
+                        blocks.append(b)
+    ancestry, stack = {}, []
+    for index, b in enumerate(blocks, 1):
+        b["reading_order"] = index
+        raw = b["text"].strip()
+        md = MD_HEADING.match(raw)
+        heading = HEADING.match(raw)
+        b["type"] = "section" if (md or heading) else "caption" if re.match(r"^(?:Figure|Fig\.|Table|图|表)\s*\d+", raw, re.I) else "para"
+        if md:
+            level, title = len(md[1]), md[2].strip()
+            while stack and stack[-1]["level"] >= level:
+                stack.pop()
+            parent = stack[-1]["ref"] if stack else None
+            sections.append({"title": title, "number": None, "level": level, "ref": b["ref"], "parent": parent})
+            stack.append({"level": level, "ref": b["ref"]})
+        elif heading:
+            number = heading[1]
+            parent = ancestry.get(number.rpartition(".")[0]) if number else None
+            sections.append({"title":raw,"number":number,"ref":b["ref"],"parent":parent})
+            if number:
+                ancestry[number] = b["ref"]
+        formula = re.search(r"\((\d+(?:\.\d+)*)\)\s*$", raw)
+        if formula and re.search(r"[=∑∫]", raw):
+            formulas.append({"number":formula[1],"ref":b["ref"],"bbox":b["bbox"],"linearized":True})
+        evidence.append(source(b["ref"],b["text"],"block" if b["bbox"] else "line"))
+    coverage = {"original_blocks":original,"retained_blocks":len(blocks),"discarded":dropped}
+    table_dir = args.out / "tables"
+    table_dir.mkdir(exist_ok=True)
+    for name, data in (("blocks.json",blocks),("sections.json",sections),("formulas.json",formulas),("tables/cells.json",tables)):
+        dump(args.out / name, data)
+    (table_dir / "tables.html").write_text("\n".join("<table>" + "".join("<tr>" + "".join("<td>"+html.escape(cell["text"] or "")+"</td>" for cell in t["cells"] if cell["row"] == r)+"</tr>" for r in sorted({cell["row"] for cell in t["cells"]}))+"</table>" for t in tables),encoding="utf-8")
+    (args.out / "coverage.md").write_text(f"Original blocks: {original}\nRetained blocks: {len(blocks)}\nDiscarded blocks: {len(dropped)}\n"+"\n".join("- "+d["ref"]+" "+d["reason"] for d in dropped+[{**p,"ref":p["where"] or p["item"]} for p in problems]),encoding="utf-8")
+    runtime = {"backend":"+".join(sorted(backends)) or "unavailable","ocr":"none","elapsed_s":None,"model_calls":0}
+    return {"status":("partial" if problems else "success") if blocks else "unable","product":{"blocks":blocks,"sections":sections,"tables":tables,"formulas":formulas,"coverage":coverage},"evidence":evidence,"uncertainty":problems,"runtime":runtime,"artifacts":["blocks.json","sections.json","formulas.json","tables/cells.json","tables/tables.html","coverage.md"]}
+
+if __name__ == "__main__":
+    main(process)

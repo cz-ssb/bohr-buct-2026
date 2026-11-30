@@ -1,0 +1,13 @@
+{
+  "notice": "Synthetic example, not a real result. 示例，非正式案例结果。",
+  "case": {
+    "case_id": "synthetic-writing13-latex-build",
+    "output_contract": [
+      "build_manifest",
+      "pdf"
+    ]
+  },
+  "files": {
+    "main.tex": "\\documentclass{article}\n\\begin{document}\nValue 12. See \\ref{missing}.\n\\end{document}\n"
+  }
+}

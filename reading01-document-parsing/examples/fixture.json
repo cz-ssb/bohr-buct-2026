@@ -1,0 +1,14 @@
+{
+  "notice": "Synthetic example, not a real result. 示例，非正式案例结果。",
+  "case": {
+    "case_id": "synthetic-reading01-document-parsing",
+    "output_contract": [
+      "blocks",
+      "coverage"
+    ]
+  },
+  "files": {
+    "paper.txt": "1 Introduction\nAn example paragraph.\n1.1 Method\nx = y (1)\n",
+    "scan.pdf": "%PDF-1.4\n"
+  }
+}

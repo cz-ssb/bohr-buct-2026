@@ -1,0 +1,64 @@
+{
+  "papers": [
+    {
+      "paper_id": "S1",
+      "group": "Setting",
+      "question": "Coverage",
+      "method": "Measurement",
+      "dataset": "Indoor observations",
+      "evaluation": "Setting coverage",
+      "finding": "Indoor scope",
+      "conditions": "Indoors",
+      "limitation": "Indoor only",
+      "evidence": {
+        "file": "prior.txt",
+        "quote": "Only indoor settings were measured."
+      }
+    },
+    {
+      "paper_id": "unrelated",
+      "relevant": false
+    }
+  ],
+  "background": [
+    {
+      "claim": "The supplied prior work measured indoor settings.",
+      "evidence": [
+        {
+          "file": "prior.txt",
+          "quote": "Only indoor settings were measured."
+        }
+      ]
+    }
+  ],
+  "gaps": [
+    {
+      "claim": "The supplied prior work did not cover outdoor conditions.",
+      "papers": [
+        "S1"
+      ],
+      "evidence": [
+        {
+          "file": "prior.txt",
+          "quote": "Only indoor settings were measured."
+        }
+      ]
+    }
+  ],
+  "contributions": [
+    {
+      "claim": "The prototype was tested outdoors.",
+      "kind": "measured",
+      "evidence": [
+        {
+          "file": "results.txt",
+          "quote": "The prototype was tested outdoors."
+        }
+      ]
+    },
+    {
+      "claim": "Unsupported novelty",
+      "evidence": []
+    }
+  ]
+}

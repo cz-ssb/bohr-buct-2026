@@ -1,0 +1,30 @@
+{
+  "notice": "Synthetic example, not a real result. 示例，非正式案例结果。",
+  "case": {
+    "case_id": "synthetic-writing04-citation-management",
+    "output_contract": [
+      "citation_map",
+      "references"
+    ]
+  },
+  "files": {
+    "manuscript.md": "Compare [2] and [1].\n\nFigure caption [2]. Missing [9].",
+    "references.csl.json": [
+      {
+        "id": "1",
+        "title": "Synthetic one",
+        "DOI": "10.9999/demo1"
+      },
+      {
+        "id": "2",
+        "title": "Synthetic two",
+        "DOI": "10.9999/demo2"
+      },
+      {
+        "id": "3",
+        "title": "Synthetic two",
+        "DOI": "10.9999/demo2"
+      }
+    ]
+  }
+}

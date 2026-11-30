@@ -1,0 +1,79 @@
+{
+  "notice": "Synthetic example, not a real result. 示例，非正式案例结果。",
+  "case": {
+    "case_id": "synthetic-reading15-literature-graph",
+    "output_contract": [
+      "graph",
+      "queries"
+    ]
+  },
+  "files": {
+    "corpus-manifest.json": {
+      "papers": [
+        {
+          "paper_id": "P",
+          "doi": "example-primary"
+        },
+        {
+          "paper_id": "S",
+          "doi": "example-secondary"
+        }
+      ]
+    },
+    "material.json": {},
+    "primary-material.json": {
+      "paragraphs": [
+        {
+          "id": "p1",
+          "text": "ABC uses a sensor indoors."
+        }
+      ]
+    },
+    "secondary-material.json": {
+      "paragraphs": [
+        {
+          "id": "p1",
+          "text": "According to prior work, ABC uses a probe outdoors."
+        }
+      ]
+    }
+  },
+  "fill": {
+    "relations": [
+      {
+        "paper_id": "P",
+        "para_id": "p1",
+        "quote": "ABC uses a sensor indoors.",
+        "pred": "uses",
+        "cue": "uses",
+        "subject": {
+          "surface": "ABC",
+          "type": "Method"
+        },
+        "object": {
+          "surface": "sensor",
+          "type": "Material"
+        },
+        "condition": "indoors",
+        "strength": "direct"
+      },
+      {
+        "paper_id": "S",
+        "para_id": "p1",
+        "quote": "According to prior work, ABC uses a probe outdoors.",
+        "pred": "uses",
+        "cue": "uses",
+        "subject": {
+          "surface": "ABC",
+          "type": "Method"
+        },
+        "object": {
+          "surface": "probe",
+          "type": "Material"
+        },
+        "condition": "outdoors",
+        "strength": "direct"
+      }
+    ]
+  }
+}

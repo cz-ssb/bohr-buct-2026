@@ -10,6 +10,13 @@
 | [`reading10-structured-notes/`](reading10-structured-notes/) | 阅读10｜文献总结与结构化笔记 | 早期提示驱动版，保留作为对照 |
 | [`writing09-method-experiment/`](writing09-method-experiment/) | 写作09｜方法与实验章节写作 | 早期提示驱动版，保留作为对照 |
 | [`reading14-nanopublication/`](reading14-nanopublication/) | 阅读14｜Nanopublication | 早期提示驱动版，保留作为对照 |
+| [`reading01-document-parsing/`](reading01-document-parsing/) | 阅读01｜文献文档解析 | 版面块模型（page→block→span）+ 双栏阅读顺序 + 章节树 + 表格单元格；合并单元格与无文字层如实标缺口 |
+| [`reading03-literature-translation/`](reading03-literature-translation/) | 阅读03｜文献翻译 | 切段打令牌 → 逐段译 → 回填自检；hard 术语全篇锁定，令牌丢失或数字被改即拒收该段 |
+| [`reading15-literature-graph/`](reading15-literature-graph/) | 阅读15｜文献知识图谱构建 | 两篇论文、JATS 段落 ID、逐字证据建边；跨篇对齐分 `merge` / `negative` 两类并写理由 |
+| [`writing02-academic-polish/`](writing02-academic-polish/) | 写作02｜学术语言润色 | 句子级最小编辑 + 逐条 diff；事实指纹与 hedge 强度守卫，改动即整篇回退 |
+| [`writing04-citation-management/`](writing04-citation-management/) | 写作04｜参考文献与引用管理 | 正文与文献库双向对账、首次出现重排编号、可解释去重（含"不合并"）、GB/T 7714 与 APA 7 |
+| [`writing08-introduction/`](writing08-introduction/) | 写作08｜引言与相关工作写作 | 证据矩阵 → 维度分组 → 缺口推导 → 贡献对齐；引文逐字校验，无出处即拒收 |
+| [`writing13-latex-build/`](writing13-latex-build/) | 写作13｜LaTeX 写作与编译 | 多轮编译收敛 + file:line 根因 + 可逆修复（标签归一、补 `\end{document}`）+ 真实 `diff.patch` |
 
 ## 使用方式
 
@@ -64,6 +71,14 @@ python "$SKILL_DIR/scripts/run_case.py" --input <case_dir> --work work --out out
 - 材料形态覆盖文本、PDF、DOCX、XLSX/CSV、HTML 与 notebook；PDF 按页给出 `#pN` 地址。扫描件无文本层记 `skipped`（`no_text_layer`），不会用 OCR 猜出文字。
 - 阅读14 的断言切分在同一句内完成，跨句合并的断言会被保留为整句而非硬拆，宁可宽一点也不要不可判断的碎片。
 - 示例与自测中的论文、实验与数据全部为合成示例，用于说明接口与输出格式，**不是正式案例结果**，也不对应任何真实研究。
+
+## 剩余七题的两段式设计（2026-11-30）
+
+需要语义判断的环节（翻译、提关系、润色、写引言）都拆成两段：脚本先切分、校验并导出 `next_steps.md` 与 `fill_template.json`，模型只填语义字段，脚本再复跑并逐条验收。这样离线环境也有确定产物，也不会把示例答案当成正式结果（示例文件统一命名为 `fill.example.json`）。
+
+- `run_case.py` 只依赖 Python 标准库；阅读01 额外需要 PyMuPDF，缺失时退到 pypdf。
+- 写作13 需要 TeX 引擎；没有时用平台 `latex-compiler` 编译后跑 `scripts/attach_preview.py` 接上 PDF，并标注"由平台编译器产出"。
+- 阅读15 遵守两篇论文的输入修订：位置用 JATS 段落 ID，第一篇的 DOI/作者不得套到第二篇。
 
 ## 许可
 
