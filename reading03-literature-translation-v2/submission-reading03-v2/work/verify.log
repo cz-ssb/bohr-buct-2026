@@ -1,0 +1,26 @@
+Reading03 verification run
+
+=== python -B selftest/run_selftest.py ===
+submission-reading03-v2: fixture, contract, artifacts, determinism, package limits passed
+exit=0
+
+=== python -B benchmark/run_compare.py ===
+{"contract_fields_filled": 1.0, "anchor_rate": 0.778, "reported_issues": 1}
+exit=0
+
+=== fixture run_case.py ===
+{"case_id": "synthetic-reading03-literature-translation", "status": "partial", "artifacts": 4}
+exit=0
+
+=== fixture validate_output.py ===
+PASS 顶层字段齐全 (缺少: )
+PASS status 合法 (partial)
+PASS case_id 非空
+PASS product 非空
+PASS partial/unable 必有不确定项 (status=partial uncertainty=1)
+PASS 证据均可回链 (悬空: )
+PASS 产物文件存在 (缺失: )
+PASS 产物无重复登记 (重复 0 条)
+PASS runtime 说明后端 (local)
+validator: 9/9 passed
+exit=0

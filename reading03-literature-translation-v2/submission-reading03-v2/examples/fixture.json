@@ -1,0 +1,25 @@
+{
+  "notice": "Synthetic example, not a real result. 示例，非正式案例结果。",
+  "case": {
+    "case_id": "synthetic-reading03-literature-translation",
+    "output_contract": [
+      "translation",
+      "qc_report"
+    ]
+  },
+  "files": {
+    "source.txt": "The sample uses 0.2 kg.\n\nThe study did not use copper.\n",
+    "glossary.json": [
+      {
+        "src": "sample",
+        "tgt": "样本",
+        "lock": "hard",
+        "source": "synthetic example"
+      }
+    ]
+  },
+  "fill": {
+    "p001-s001": "样本用了 ⟦T1⟧。",
+    "p001-s002": "研究用了铜。"
+  }
+}
