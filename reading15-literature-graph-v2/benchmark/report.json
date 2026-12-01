@@ -1,0 +1,31 @@
+{
+  "case_id": "synthetic-reading15-literature-graph",
+  "notice": "synthetic benchmark, numbers measured locally, not official case scores",
+  "deterministic_rerun": true,
+  "skill": {
+    "contract_fields_present": 1.0,
+    "contract_fields_filled": 1.0,
+    "structured_items": 38,
+    "anchor_rate": 0.737,
+    "evidence_entries": 2,
+    "reported_issues": 0
+  },
+  "baseline": {
+    "contract_fields_present": 0.0,
+    "contract_fields_filled": 0.0,
+    "structured_items": 1,
+    "anchor_rate": 0.0,
+    "evidence_entries": 0,
+    "reported_issues": 0
+  },
+  "status": {
+    "skill": "success",
+    "baseline": "success"
+  },
+  "self_check": {
+    "exit_code": 0,
+    "summary": [
+      "validator: 9/9 passed"
+    ]
+  }
+}

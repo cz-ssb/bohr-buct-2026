@@ -1,0 +1,37 @@
+{
+  "notice": "Synthetic example, not a real result. 示例，非正式案例结果。",
+  "case": {
+    "case_id": "synthetic-writing02-academic-polish",
+    "output_contract": [
+      "revised_text",
+      "integrity_report"
+    ]
+  },
+  "files": {
+    "manuscript.md": "It may use 10 mg. This are correct.",
+    "terminology.json": [
+      {
+        "canonical": "specimen",
+        "variants": [
+          "sample"
+        ]
+      }
+    ]
+  },
+  "fill": [
+    {
+      "start": 0,
+      "end": 17,
+      "after": "It uses 10 mg.",
+      "type": "grammar",
+      "why": "Example bad edit"
+    },
+    {
+      "start": 18,
+      "end": 35,
+      "after": "This is correct.",
+      "type": "grammar",
+      "why": "Subject–verb agreement"
+    }
+  ]
+}
