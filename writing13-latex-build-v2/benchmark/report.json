@@ -1,0 +1,31 @@
+{
+  "case_id": "synthetic-writing13-latex-build",
+  "notice": "synthetic benchmark, numbers measured locally, not official case scores",
+  "deterministic_rerun": true,
+  "skill": {
+    "contract_fields_present": 1.0,
+    "contract_fields_filled": 0.5,
+    "structured_items": 5,
+    "anchor_rate": 0.2,
+    "evidence_entries": 1,
+    "reported_issues": 2
+  },
+  "baseline": {
+    "contract_fields_present": 0.0,
+    "contract_fields_filled": 0.0,
+    "structured_items": 1,
+    "anchor_rate": 0.0,
+    "evidence_entries": 0,
+    "reported_issues": 0
+  },
+  "status": {
+    "skill": "partial",
+    "baseline": "success"
+  },
+  "self_check": {
+    "exit_code": 0,
+    "summary": [
+      "validator: 9/9 passed"
+    ]
+  }
+}

@@ -1,0 +1,35 @@
+=== selftest ===
+submission-writing13-v2: fixture, contract, artifacts, determinism, package limits passed
+=== benchmark ===
+{"contract_fields_filled": 0.5, "anchor_rate": 0.2, "reported_issues": 2}
+=== report ===
+# 基准对照（合成材料，可本地复现）
+
+同一份合成输入分别跑「无 Skill 朴素做法」与「本 Skill」，指标由 `benchmark/run_compare.py` 实测。
+
+| 指标 | 本 Skill | 无 Skill 基线 |
+|-|-|-|
+| 契约字段存在率 | 1.0 | 0.0 |
+| 契约字段非空率 | 0.5 | 0.0 |
+| 结构化条目数 | 5 | 1 |
+| 条目锚点率 | 0.2 | 0.0 |
+| 证据条目数 | 1 | 0 |
+| 上报的不确定项 | 2 | 0 |
+
+- 重复运行一致：True
+- 独立自查（scripts/validate_output.py）：exit=0 validator: 9/9 passed
+- 运行状态：Skill=partial，基线=success
+- 数字来自本机实测；非官方案例得分，也不替代正式评测。
+=== fixture run_case + validate_output ===
+run_case: {"case_id": "synthetic-writing13-latex-build", "status": "partial", "artifacts": 6}
+PASS 顶层字段齐全 (缺少: )
+PASS status 合法 (partial)
+PASS case_id 非空
+PASS product 非空
+PASS partial/unable 必有不确定项 (status=partial uncertainty=2)
+PASS 证据均可回链 (悬空: )
+PASS 产物文件存在 (缺失: )
+PASS 产物无重复登记 (重复 0 条)
+PASS runtime 说明后端 (local)
+validator: 9/9 passed
+validate_exit: 0
