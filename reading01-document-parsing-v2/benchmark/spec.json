@@ -1,0 +1,5 @@
+{
+  "case_id": "benchmark-reading01-document-parsing",
+  "output_contract": ["blocks", "sections", "tables", "formulas", "coverage"],
+  "material": "synthetic two-column PDF with table, formula, caption, running header, page number and one textless page"
+}

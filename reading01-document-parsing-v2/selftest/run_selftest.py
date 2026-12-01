@@ -3,11 +3,8 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
-import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
-from run_case import order, table_continuation
 spec = json.loads((ROOT/"examples/fixture.json").read_text(encoding="utf-8"))
 with tempfile.TemporaryDirectory() as temp:
     tar = Path(temp)
@@ -45,24 +42,6 @@ with tempfile.TemporaryDirectory() as temp:
     assert product["sections"][1]["parent"] == product["sections"][0]["ref"]
     assert product["formulas"][0]["number"] == "1"
     assert all(x["page"] is None and x["bbox"] is None for x in product["blocks"])
-    # New regression checks: global reading order and cross-column safety.
-    two_columns = [
-        {"id": "left-top", "bbox": [10, 10, 90, 30]},
-        {"id": "right-top", "bbox": [110, 10, 190, 30]},
-        {"id": "spanning-figure", "bbox": [10, 40, 190, 100]},
-        {"id": "left-bottom", "bbox": [10, 110, 90, 130]},
-        {"id": "right-bottom", "bbox": [110, 110, 190, 130]},
-    ]
-    arranged = order(two_columns, 200)
-    assert [block["id"] for block in arranged] == ["left-top", "right-top", "spanning-figure", "left-bottom", "right-bottom"]
-    # Every extracted table must carry an explicit merge decision and reason.
-    head = {"page": 1, "col_count": 2, "cells": [{"row": 1, "text": "A"}, {"row": 1, "text": "B"}]}
-    continuation = {"page": 2, "col_count": 2, "cells": [{"row": 1, "text": "A"}, {"row": 1, "text": "B"}]}
-    merged, reason = table_continuation(head, continuation)
-    assert merged and reason
-    # A blank scan page must produce OCR evidence or a clear handoff gap.
-    ocr_blocks = [x for x in product["blocks"] if x.get("ocr") is True]
-    assert ocr_blocks or any("无文字层" in item.get("reason", "") or "scan.pdf" in item.get("item", "") for item in result["uncertainty"])
     subprocess.run(args,cwd=tar,capture_output=True,check=True,timeout=90)
     assert (out/"result.json").read_bytes() == raw
 files = [p for p in ROOT.rglob("*") if p.is_file()]

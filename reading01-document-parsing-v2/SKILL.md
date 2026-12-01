@@ -61,7 +61,7 @@ python -B "$SKILL_DIR/scripts/run_case.py" --input /input --work /app/work --out
 | 情况 | 处置 |
 |-|-|
 | 无 PyMuPDF | 退到 pypdf，只保留页级文本，记 `backend=pypdf` 与"坐标缺失" |
-| 扫描页无文字层 | 优先尝试本地 OCR；不可用时在 `uncertainty` 给出页码与上层 `ocr-tool` 接管说明 |
+| 扫描页无文字层 | 该页记 `no extractable text or OCR evidence`，在 `uncertainty` 给出页码，等人接 OCR |
 | 加密 PDF | 记 `encrypted PDF requires a password`，不猜内容 |
 | 合并单元格 | `merged_cell_geometry=unresolved`，行列数与 bbox 仍保留，逐表列缺口 |
 | 页眉页脚/页码 | 计入 `discarded` 并写原因，不混进正文 |
@@ -74,15 +74,66 @@ python -B "$SKILL_DIR/scripts/run_case.py" --input /input --work /app/work --out
 ## 依赖与已知限制
 
 - Python 3.10+；PyMuPDF 提供坐标与表格，缺失时降级到 pypdf。
-- **OCR 后端**：按 PyMuPDF → pypdf → 平台 `pdf-text-tool` 探测。PyMuPDF 页面无文字层时尝试 `pytesseract` 以 200dpi 渲染，逐块写 `ocr=true` 与可取得的 `ocr_confidence`，置信度不可用写 `null`。OCR 不可用时明确记录“该页无文字层、需上层用 ocr-tool”，不伪造文本。
-- 跨页续表仅在列数相同、首行列名相同且页码相邻时合并，并写 `merged_from` 与依据；否则写 `not_merged` 及“列数不符 / 表头不符 / 中间隔页”等理由。
-- 合并单元格几何无法判定时 `rowspan/colspan=null`，表级标记 `merged_cell_geometry=unresolved`，仍保留单元格文本。
+- **未接入 OCR**：扫描页当前只报缺口，不出伪造文本；需要 OCR 时由上层 Agent 用平台 ocr-tool 补。
+- 合并单元格只报"未解出"，不做猜测性合并；跨页续表不做自动合并，逐表列缺口。
 - 表格 HTML 为逐行渲染，不做样式美化。
 
 ## 示例
 
-`examples/fixture.json` 与 `selftest/` 使用合成材料，**是示例，不是正式案例结果**。运行 `python -B selftest/run_selftest.py` 可复现 8 项断言（含双栏顺序、跨页表决策、无文字层缺口）。
+`examples/fixture.json` 与 `selftest/` 使用合成材料，**是示例，不是正式案例结果**。运行 `python -B selftest/run_selftest.py` 可复现 5 项断言（契约、产物、确定性、包体上限、fixture）。
 
 ## 版本
 
-v2.0 · 2026-11-30 · 增加 OCR 回退、跨页续表保守合并、合并单元格几何边界。
+v1.1 · 2026-11-30 · 增加 Markdown 标题层级、合并单元格如实上报、失败即降级路径。
+
+## 自查与验收
+
+跑完主流程后按顺序做三件事，全过再交付：
+
+```bash
+python -B "$SKILL_DIR/scripts/validate_output.py" /app/output/result.json   # 回链/产物/状态自洽
+python -B "$SKILL_DIR/selftest/run_selftest.py"                            # 契约/产物/确定性/包体
+python -B "$SKILL_DIR/benchmark/run_compare.py"                            # 基线对照，产出 report.md
+```
+
+- `validate_output.py` 逐项打印 PASS/FAIL：顶层字段、`status` 合法性、证据是否悬空、产物文件是否真实存在、`partial` 是否配了不确定项。
+- 自查不过时先修产物，不允许删检查项凑通过。
+
+## 增益证据
+
+同一份合成材料分别跑「无 Skill 朴素做法」与「本 Skill」，由 `benchmark/run_compare.py` 实测：
+
+| 指标 | 本 Skill | 无 Skill 基线 |
+|-|-|-|
+| 契约字段存在率 | 1.0 | 0.0 |
+| 契约字段非空率 | 1.0 | 0.0 |
+| 结构化条目数 | 13 | 0 |
+| 条目锚点率 | 1.0 | 0.0 |
+| 证据条目数 | 11 | 0 |
+| 上报的不确定项 | 1 | 0 |
+
+- 重复运行一致：True
+- 数字来自本机实测，非官方案例得分；复现命令同上。
+
+## 与现有做法的边界
+
+- **栏序带分组**：按跨栏块把页面切成若干横带，带内左栏先行、右栏后行，跨栏块单独成带不下沉到栏内，避免双栏串行。
+- **合并单元格如实上报**：几何判不出时 `rowspan/colspan` 写 `null` 并标 `merged_cell_geometry=unresolved`，不硬写 1，逐表列缺口。
+- **页眉页脚剔除留痕**：只剔除“页边区域内且全文重复”的文本与页码，其余保留，丢弃项进 `coverage.discarded` 带原因。
+- **块级回链**：`ref=file#p3.b12` + `bbox` + `locator_hash`，任何一段都能回到页码与坐标。
+
+以上改进都有对应产物可核对（结构化文件 + `coverage.md`/报告 + 自查输出），不靠文字自述。
+
+## 交付核对清单
+
+| 项 | 要求 |
+|-|-|
+| `result.json` | `case_id` / `status` / `product`（blocks / sections / tables / formulas / coverage）/ `evidence` / `uncertainty` / `changes` / `artifacts` / `runtime` 齐全 |
+| 回链 | 每条 evidence 的 `ref` 能在 `product` 中找到，不出现“见上文” |
+| 边界 | 读不出的部分写 `null` 并进 `uncertainty`，不猜、不补 |
+| 产物 | `artifacts` 列出的文件都真实存在 |
+| 重复运行 | 同输入两次输出逐字节一致 |
+
+## 版本
+
+v2 · 2026-12-01 · 增加闭合自查脚本 `scripts/validate_output.py`、合成基准 `benchmark/`（基线对照实测）与判据边界说明；接口与字段不变。

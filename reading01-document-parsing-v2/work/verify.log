@@ -1,0 +1,34 @@
+阅读01｜文献文档解析 v2 核对记录
+
+$ python -B selftest/run_selftest.py
+submission-reading01-v2: fixture, contract, artifacts, determinism, package limits passed
+
+$ python -B benchmark/run_compare.py
+{"deterministic_rerun": true, "skill_contract_coverage": 1.0, "skill_anchor_rate": 1.0}
+
+benchmark/report.md 实测关键数字
+- 契约字段覆盖率：1.0；基线：0.0
+- 结构化条目数：13；基线：0
+- 条目锚点率：1.0；基线：0.0
+- 证据条目数：11；基线：0
+- 不确定项数：1；基线：0
+- 无文字层页：1 / 总页 3
+- 重复运行一致：True
+
+$ python -B scripts/run_case.py --input <fixture-temp>/input --work <fixture-temp>/work --out <fixture-temp>/out
+{"case_id": "synthetic-reading01-document-parsing", "status": "partial", "artifacts": 6}
+
+$ python -B scripts/validate_output.py <fixture-temp>/out/result.json
+PASS 顶层字段齐全 (缺少: )
+PASS status 合法 (partial)
+PASS case_id 非空
+PASS product 非空
+PASS partial/unable 必有不确定项 (status=partial uncertainty=1)
+PASS 证据均可回链 (悬空: )
+PASS 产物文件存在 (缺失: )
+PASS 产物无重复登记 (重复 0 条)
+PASS runtime 说明后端 (PyMuPDF+text)
+validator: 9/9 passed
+
+$ playground trace validate --trace <current-session-trace>
+{"jsonl_events": 125, "usable_events": 38, "valid": true}

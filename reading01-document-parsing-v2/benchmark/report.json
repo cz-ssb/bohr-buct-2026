@@ -1,0 +1,37 @@
+{
+  "case_id": "benchmark-reading01-document-parsing",
+  "case_file": "benchmark/cases/paper.pdf",
+  "notice": "synthetic benchmark, numbers measured locally, not official case scores",
+  "deterministic_rerun": true,
+  "skill": {
+    "contract_coverage": 1.0,
+    "structured_items": 13,
+    "anchor_rate": 1.0,
+    "evidence_entries": 11,
+    "uncertainty_entries": 1,
+    "textless_pages_flagged": 1,
+    "pdf_pages": 3
+  },
+  "baseline": {
+    "contract_coverage": 0.0,
+    "structured_items": 0,
+    "anchor_rate": 0.0,
+    "evidence_entries": 0,
+    "uncertainty_entries": 0,
+    "textless_pages_flagged": 1,
+    "pdf_pages": 3
+  },
+  "delta": {
+    "contract_coverage": 1.0,
+    "structured_items": 13,
+    "anchor_rate": 1.0,
+    "evidence_entries": 11,
+    "uncertainty_entries": 1,
+    "textless_pages_flagged": 0,
+    "pdf_pages": 0
+  },
+  "status": {
+    "skill": "partial",
+    "baseline": "success"
+  }
+}

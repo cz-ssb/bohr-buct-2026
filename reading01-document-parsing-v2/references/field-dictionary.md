@@ -13,9 +13,6 @@
 | `sections[].parent` | 上级章节的 `ref`，顶级为 null | `string|null` |
 | `tables[].cells[].rowspan/colspan` | 合并跨度；几何未解出时为 null 并标 `merged_cell_geometry=unresolved` | `integer|null` |
 | `coverage.discarded[]` | 被剔除的块及原因（页眉页脚/页码/空块） | `object[]` |
-| `blocks[].ocr_confidence` | OCR 块置信度；后端未提供时为 null | `number|null` |
-| `tables[].merged_from` | 跨页合并来源页码及判定依据 | `integer[]` |
-| `tables[].not_merged` | 跨页表未合并的可读原因 | `string` |
 
 ## 取值约定
 
