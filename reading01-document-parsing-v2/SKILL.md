@@ -60,8 +60,8 @@ python -B "$SKILL_DIR/scripts/run_case.py" --input /input --work /app/work --out
 
 | 情况 | 处置 |
 |-|-|
-| 无 PyMuPDF | 退到 pypdf，只保留页级文本，记 `backend=pypdf` 与"坐标缺失" |
-| 扫描页无文字层 | 该页记 `no extractable text or OCR evidence`，在 `uncertainty` 给出页码，等人接 OCR |
+| 无 PyMuPDF | 按 `fitz → pymupdf → pdfplumber → pypdf → pdftotext → 平台 pdf-text-tool` 顺序探测，用哪个就写 `runtime.backend`；缺坐标时按"行+页码锚点"建块，并用 `text-cluster` 重建三线表 |
+| 扫描页无文字层 | 自动渲染 200dpi PNG 并调 `tesseract`/平台 `ocr-tool`；OCR 成功则出块（`ocr=true`），失败才记缺口并保留 PNG 路径 |
 | 加密 PDF | 记 `encrypted PDF requires a password`，不猜内容 |
 | 合并单元格 | `merged_cell_geometry=unresolved`，行列数与 bbox 仍保留，逐表列缺口 |
 | 页眉页脚/页码 | 计入 `discarded` 并写原因，不混进正文 |
@@ -73,8 +73,9 @@ python -B "$SKILL_DIR/scripts/run_case.py" --input /input --work /app/work --out
 
 ## 依赖与已知限制
 
-- Python 3.10+；PyMuPDF 提供坐标与表格，缺失时降级到 pypdf。
-- **未接入 OCR**：扫描页当前只报缺口，不出伪造文本；需要 OCR 时由上层 Agent 用平台 ocr-tool 补。
+- Python 3.10+；有 PyMuPDF 时用坐标做双栏排序、框线表与文字簇表重建；没有时按探测链退到文本层，仍出页级块与行锚点。
+- **OCR 已接通**：无文字层页会渲染 PNG 并调 `tesseract`（优先）或平台 `ocr-tool`；两者都没有才记缺口，绝不编造原文。
+- 表格两条路：`find_tables` 取框线表；无框线时按 word 坐标聚行聚列重建（≥3 行、≥3 列、短单元格才成立），否则保持正文、不硬造表。
 - 合并单元格只报"未解出"，不做猜测性合并；跨页续表不做自动合并，逐表列缺口。
 - 表格 HTML 为逐行渲染，不做样式美化。
 

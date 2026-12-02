@@ -6,12 +6,12 @@
 |-|-|-|
 | 契约字段存在率 | 1.0 | 0.0 |
 | 契约字段非空率 | 1.0 | 0.0 |
-| 结构化条目数 | 5 | 1 |
-| 条目锚点率 | 0.4 | 0.0 |
+| 结构化条目数 | 6 | 1 |
+| 条目锚点率 | 0.5 | 0.0 |
 | 证据条目数 | 1 | 0 |
 | 上报的不确定项 | 1 | 0 |
 
 - 重复运行一致：True
-- 独立自查（scripts/validate_output.py）：exit=1 validator: 8/9 passed
+- 独立自查（scripts/validate_output.py）：exit=0 validator: 9/9 passed
 - 运行状态：Skill=partial，基线=success
 - 数字来自本机实测；非官方案例得分，也不替代正式评测。

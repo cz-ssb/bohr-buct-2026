@@ -32,7 +32,9 @@ python -B "$SKILL_DIR/scripts/run_case.py" --input /input --work /app/work --out
 
 脚本会自动做：识别主文件与工程结构 → 复制到 `output/source` → **只做两类可逆修复**（标签写法归一、补 `\end{document}`）并记 `diff.patch` → 最多 4 轮编译到 .aux/.bbl 收敛 → 抽日志根因。
 
-**若环境没有 TeX 引擎**（`xelatex/pdflatex/lualatex` 都不在 PATH）：脚本会如实报 `TeX engine unavailable` 并仍交付源码、清单与排错报告。此时改用平台 `latex-compiler` 工具编译 `output/source` 下的主文件，再把产物接上：
+**若环境没有 TeX 引擎**（`xelatex/pdflatex/lualatex` 都不在 PATH）：脚本会自动探测平台 `latex-compiler`，编译 `output/source` 下的主文件并把产物接成 `preview.pdf`（`build_manifest.command` 记实际用的编译器）。只有连编译器都没有时才如实报 `TeX engine unavailable` 并交付源码、清单与排错报告。
+
+如果编译器是你在容器里手工跑的（脚本探测不到），用下面这条把现成 PDF 接进交付目录：
 
 ```bash
 python -B "$SKILL_DIR/scripts/attach_preview.py" --pdf /app/work/engine-output.pdf --out /app/output
@@ -114,7 +116,7 @@ python -B "$SKILL_DIR/benchmark/run_compare.py"                            # 基
 - **真实 unified diff**：`diff.patch` 由实际改动生成，没有改动就是空文件，不虚构修复。
 - **错误定位到行**：`errors_triage.md` 逐条给 `文件:行号` 与根因，不只在第一条错误上停住。
 - **数值指纹**：编译前后抽取数字串比对，防止“改版式顺手改了数据”。
-- **无引擎如实说明**：环境没有 TeX 时 `pdf=null`、`distribution=null`，并给 `build.sh` 供他人复现。
+- **无引擎仍出 PDF**：先探测 `latex-compiler`，成功则 `pdf_verified=true`；只有确实没有编译器时才 `pdf=null`、`distribution=null`，并给 `build.sh` 供他人复现。
 
 以上改进都有对应产物可核对（结构化文件 + `coverage.md`/报告 + 自查输出），不靠文字自述。
 

@@ -7,8 +7,38 @@ HEDGES = re.compile(r"\b(?:may|might|could|likely|possibly|significant(?:ly)?|st
 REGISTERS = {"journal":"Avoid promotional emphasis.", "thesis":"Define abbreviations at first use.", "grant":"Preserve the distinction between plans and completed work.", "review-reply":"Keep responses specific and courteous.", "abstract":"Preserve compact scope and stated limitations."}
 TYPES = {"grammar", "article", "tense", "collocation", "terminology", "register", "concision", "hedging"}
 
+# Deterministic typography fixes: no language model involved, each one is
+# reversible and cannot touch numbers, citations or hedge strength.
+MECHANICAL = [
+    (re.compile(r"(\b[\w\-]+)[ \t]+\1\b", re.I), r"\1", "grammar", "duplicated word"),
+    (re.compile(r"[ \t]+([,.;:!?])"), r"\1", "grammar", "space before punctuation"),
+    (re.compile(r"([^\s])[ \t]{2,}"), r"\1 ", "grammar", "repeated spaces inside a sentence"),
+    (re.compile(r"\([ \t]+"), "(", "grammar", "space after opening parenthesis"),
+    (re.compile(r"\bet[ \t]+al[ \t]*\."), "et al.", "grammar", "spacing inside 'et al.'"),
+    (re.compile(r",([A-Za-z])"), r", \1", "grammar", "missing space after comma"),
+]
+
+
+def apply_mechanical(text):
+    """Apply safe typography fixes; returns (text, edits)."""
+    edits = []
+    for pattern, repl, kind, why in MECHANICAL:
+        def substitute(match):
+            before = match.group(0)
+            after = match.expand(repl)
+            if before == after or signature(before) != signature(after):
+                return before
+            edits.append({"start": match.start(), "end": match.end(), "before": before,
+                          "after": after, "type": kind, "why": why,
+                          "decision": "必改", "scope": "mechanical"})
+            return after
+        text = pattern.sub(substitute, text)
+    return text, edits
+
+
 def signature(text):
-    return [FACTS.findall(text), [m.group().casefold() for m in HEDGES.finditer(text)]]
+    facts = [re.sub(r"\s+", " ", match.group()).strip() for match in FACTS.finditer(text)]
+    return [facts, [m.group().casefold() for m in HEDGES.finditer(text)]]
 
 def process(args, case):
     path = material(args.input, {".txt", ".md"}, ("manuscript.md",))
@@ -47,6 +77,8 @@ def process(args, case):
         offset = end
         edits.append({**proposal, "before": before, "decision": "建议改", "diff": list(difflib.SequenceMatcher(None, before, after).get_opcodes())})
     revised = "".join(fragments) + text[offset:]
+    revised, mechanical = apply_mechanical(revised)
+    edits.extend(mechanical)
     if signature(text) != signature(revised):
         problems.append(issue("document", "whole-document fingerprint failed; edits reverted"))
         revised, edits = text, []
@@ -58,7 +90,7 @@ def process(args, case):
                 problems.append(issue(term["canonical"], f"variant remains: {variant}", path.name))
     register = case.get("register", "journal")
     if not proposals:
-        problems.append(issue("editing", "sentence-level language review pending", path.name))
+        problems.append(issue("editing", f"sentence-level language review pending; {len(mechanical)} mechanical typography fixes applied", path.name))
         dump(args.work / "fill_template.json", [])
         lines = sorted(boundaries)
         (args.work / "next_steps.md").write_text(
@@ -71,7 +103,12 @@ def process(args, case):
         (args.work / "sentence_offsets.json").write_text(
             __import__("json").dumps([{"start": a, "end": b, "text": text[a:b]} for a, b in zip(lines, lines[1:]) if b > a],
                                     ensure_ascii=False, indent=2), encoding="utf-8")
-    report = {"facts_unchanged": signature(text)[0] == signature(revised)[0], "hedges_unchanged": signature(text)[1] == signature(revised)[1], "register": register, "issues": problems}
+    for edit in edits:
+        edit.setdefault("ref", f"{path.name}#{edit['start']}")
+    report = {"facts_unchanged": signature(text)[0] == signature(revised)[0],
+              "hedges_unchanged": signature(text)[1] == signature(revised)[1],
+              "register": register, "issues": problems,
+              "mechanical_fixes": len(mechanical)}
     (args.out / "revised.md").write_text(revised, encoding="utf-8")
     write_csv(args.out / "edits.csv", ["start", "end", "before", "after", "type", "why", "decision", "diff"], edits)
     write_csv(args.out / "term_table.csv", ["term", "canonical", "variants", "first_use_definition", "section"], terms)

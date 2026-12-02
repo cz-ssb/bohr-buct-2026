@@ -4,6 +4,7 @@ import re
 import shlex
 import shutil
 import subprocess
+from platform_tools import find_tool, latex_compile
 from runtime import dump, issue, main, source
 
 ASSETS = {".tex",".bib",".cls",".sty",".bst",".png",".jpg",".jpeg",".pdf",".eps"}
@@ -55,6 +56,7 @@ def process(args, case):
     tex = mains[0] if len(mains)==1 else None
     problems, refs = [], []
     engine = next((p for name in ("xelatex","pdflatex","lualatex") if (p:=shutil.which(name))), None)
+    compiler = None if engine else find_tool("latex-compiler")
     labels = {label for text in docs.values() for label in re.findall(r"\\label\{([^}]+)\}",text)}
     nums = {}
     for p,text in docs.items():
@@ -79,8 +81,21 @@ def process(args, case):
     passes, command, distribution = [], [], None
     preview = args.out / "preview.pdf"
     preview.unlink(missing_ok=True)
-    if not tex or not engine:
+    if not tex or not (engine or compiler):
         problems.append(issue("compile","main file missing or ambiguous" if not tex else "TeX engine unavailable"))
+    elif not engine:
+        rel = tex.relative_to(args.input)
+        build = args.work.resolve() / "tex-build"
+        build.mkdir(exist_ok=True)
+        jobs = build / hashlib.sha256(rel.as_posix().encode()).hexdigest()[:12]
+        jobs.mkdir(exist_ok=True)
+        pdf, used, log = latex_compile(editable / rel, jobs, engine="latex-compiler")
+        command, distribution = [used, rel.as_posix()], used
+        if pdf:
+            shutil.copyfile(pdf, preview)
+            passes.append({"pass":1,"returncode":0,"errors":[],"warnings":[log.strip()[-200:]]})
+        else:
+            problems.append(issue("compile","latex-compiler produced no PDF: "+log.strip()[-300:]))
     else:
         rel = tex.relative_to(args.input)
         build = args.work.resolve() / "tex-build"

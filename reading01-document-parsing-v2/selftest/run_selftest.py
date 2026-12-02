@@ -45,6 +45,12 @@ with tempfile.TemporaryDirectory() as temp:
     subprocess.run(args,cwd=tar,capture_output=True,check=True,timeout=90)
     assert (out/"result.json").read_bytes() == raw
 files = [p for p in ROOT.rglob("*") if p.is_file()]
+
+# preflight guard: the platform rejects unsupported Skill resources (e.g. *.log)
+ALLOWED = {".md", ".py", ".json", ".txt", ".csv", ".sh", ".html", ".css", ".js",
+           ".tex", ".bib", ".cls", ".sty", ".bst", ".png", ".jpg", ".jpeg", ".pdf", ".eps"}
+bad = [p for p in files if p.suffix.lower() not in ALLOWED]
+assert not bad, "unsupported resource types: " + ", ".join(str(p) for p in bad)
 assert len(files) <= 50 and sum(p.stat().st_size for p in files) <= 2_000_000
 assert not any(p.is_symlink() for p in ROOT.rglob("*"))
 for path in files:

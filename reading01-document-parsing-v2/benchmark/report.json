@@ -8,7 +8,7 @@
     "structured_items": 13,
     "anchor_rate": 1.0,
     "evidence_entries": 11,
-    "uncertainty_entries": 1,
+    "uncertainty_entries": 2,
     "textless_pages_flagged": 1,
     "pdf_pages": 3
   },
@@ -26,7 +26,7 @@
     "structured_items": 13,
     "anchor_rate": 1.0,
     "evidence_entries": 11,
-    "uncertainty_entries": 1,
+    "uncertainty_entries": 2,
     "textless_pages_flagged": 0,
     "pdf_pages": 0
   },

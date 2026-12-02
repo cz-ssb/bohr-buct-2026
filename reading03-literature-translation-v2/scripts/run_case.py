@@ -1,4 +1,5 @@
 import re
+from platform_tools import pdf_pages
 from runtime import dump, issue, load, main, material, source, write_csv
 
 TOKENS = re.compile(r"\\(?:cite\w*|ref)\{[^}]+\}|\$\$[\s\S]+?\$\$|\$[^$\n]+\$|(?:Fig\.?|Table|图|表)\s*\d+(?:\.\d+)?|[+-]?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?(?:[ \t]*(?:%|kg|ms|mm|cm|GB|Hz|°C)\b|%)?")
@@ -11,16 +12,16 @@ def process(args, case):
     if not path:
         raise ValueError("source missing")
     problems, evidence = [], []
+    backend = "text"
     if path.suffix.lower()==".pdf":
         try:
-            import fitz
-        except ImportError:
-            from pypdf import PdfReader
-            pages = [page.extract_text() or "" for page in PdfReader(path).pages]
-            problems.append(issue(path.name, "PDF layout unavailable; check paragraph and column order"))
-        else:
-            with fitz.open(path) as doc:
-                pages = [page.get_text(sort=True) for page in doc]
+            pages, backend, notes = pdf_pages(path)
+        except LookupError as exc:
+            raise ValueError("PDF text unavailable: " + str(exc))
+        for note in notes:
+            problems.append(issue(path.name, "backend probe: " + note))
+        if backend != "PyMuPDF":
+            problems.append(issue(path.name, f"used {backend} text layer; column and paragraph boundaries need review"))
     else:
         pages = path.read_text(encoding="utf-8-sig").split("\f")
     path_key = path.relative_to(args.input).as_posix()
@@ -88,7 +89,7 @@ def process(args, case):
     write_csv(args.out/"glossary.csv",["src","tgt","lock","source","definition"],terms.values())
     (args.out/"bilingual.md").write_text(bilingual+"\n",encoding="utf-8")
     (args.out/"qc_report.md").write_text(f"Translated: {report['translated']} / {len(rows)}\nHard term pass rate: {report['hard_term_pass_rate']}\n"+"\n".join("- "+p["item"]+" "+p["reason"] for p in problems),encoding="utf-8")
-    return {"status":("partial" if problems else "success") if rows else "unable","product":{"translation":rows,"segments":rows,"bilingual_markdown":bilingual,"glossary":list(terms.values()),"qc_report":report},"evidence":evidence,"uncertainty":problems,"artifacts":["translation.json","bilingual.md","glossary.csv","qc_report.md"]}
+    return {"status":("partial" if problems else "success") if rows else "unable","product":{"translation":rows,"segments":rows,"bilingual_markdown":bilingual,"glossary":list(terms.values()),"qc_report":report},"runtime":{"backend":backend,"ocr":"none","elapsed_s":None,"model_calls":0},"evidence":evidence,"uncertainty":problems,"artifacts":["translation.json","bilingual.md","glossary.csv","qc_report.md"]}
 
 if __name__ == "__main__":
     main(process)

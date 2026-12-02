@@ -17,7 +17,7 @@ description: "Academic translation / 文献翻译。把英文科研摘要、方�
 | 路径 | 说明 |
 |-|-|
 | `/input/case.json` | 先读 `output_contract`，字段名照抄 |
-| `/input/(source.txt|source.md|*.pdf)` | 原文，PDF 优先用 PyMuPDF 的 `sort=True` 读序 |
+| `/input/(source.txt|source.md|*.pdf)` | 原文，PDF 走 `PyMuPDF → pymupdf → pdfplumber → pypdf → pdftotext → 平台 pdf-text-tool` 探测链，用哪个记 `runtime.backend` |
 | `/input/glossary.json`（可选） | `[{src,tgt,lock:hard|soft,source}]`，hard 术语全篇强制 |
 
 ## 输出（`/app/output`）

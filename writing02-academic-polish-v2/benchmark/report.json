@@ -5,8 +5,8 @@
   "skill": {
     "contract_fields_present": 1.0,
     "contract_fields_filled": 1.0,
-    "structured_items": 5,
-    "anchor_rate": 0.4,
+    "structured_items": 6,
+    "anchor_rate": 0.5,
     "evidence_entries": 1,
     "reported_issues": 1
   },
@@ -23,9 +23,9 @@
     "baseline": "success"
   },
   "self_check": {
-    "exit_code": 1,
+    "exit_code": 0,
     "summary": [
-      "validator: 8/9 passed"
+      "validator: 9/9 passed"
     ]
   }
 }

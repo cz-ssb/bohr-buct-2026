@@ -64,7 +64,7 @@ python -B benchmark/run_compare.py      # 基线对照 + 独立自查
 
 ## 限制与失败处理
 
-- 未接入 OCR：无文字层页只报缺口（写入 `uncertainty`），不出伪造文本。
+- OCR 已接通：无文字层页渲染 200dpi PNG 后调 `tesseract` 或平台 `ocr-tool`，成功则出块并标 `ocr=true`，失败才记缺口（写入 `uncertainty`），不出伪造文本。
 - 合并单元格只报“未解出”，不做猜测性合并；跨页续表逐表列缺口，不自动合并。
 - 公式只做结构识别（编号 + 线性化文本），不还原数学语义。
 
